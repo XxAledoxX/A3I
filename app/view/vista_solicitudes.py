@@ -52,7 +52,7 @@ ETIQUETAS_ESTADO = {
 COLORES_ESTADO = {"aceptada": "ok", "rechazada": "alarma"}
 
 COLUMNAS = ["Fecha", "Tipo", "Dispositivo", "Sector", "Estado", "Aprobaciones", ""]
-APROBACIONES_NECESARIAS = 2
+APROBACIONES_NECESARIAS = 1
 DURACION_POR_DEFECTO = 60
 
 # Primera opción de los desplegables: obliga a elegir
