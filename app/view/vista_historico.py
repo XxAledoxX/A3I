@@ -1,6 +1,7 @@
 """Histórico de una variable entre dos fechas, con gráfica y tabla."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from PySide6.QtCharts import (
     QAreaSeries,
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QDateTimeEdit,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -41,6 +43,7 @@ COLUMNAS_LLAMA = ["Fecha y hora", "Fuego", "Lecturas"]
 
 MENSAJE_FECHAS = "La fecha de inicio tiene que ser anterior a la de fin."
 MENSAJE_VACIO = "No hay lecturas entre esas fechas."
+MENSAJE_EXPORTADO = "Histórico exportado a {}."
 
 
 def _ms(fecha: datetime) -> float:
@@ -59,12 +62,16 @@ class VistaHistorico(QWidget):
 
     abierta = Signal()
     consulta_pedida = Signal(str, object, object)
+    # Ruta del CSV que ha elegido el usuario (RF-035)
+    exportacion_pedida = Signal(str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
         # Unidad y rango normal de cada variable, para la gráfica y la tabla
         self.variables: dict[str, dict] = {}
         self.variable_mostrada = ""
+        # Lo que se está viendo, para exportarlo
+        self.filas: list[dict] = []
         # Líneas de la banda de la gráfica (ver _crear_grafica)
         self._lineas_banda: tuple = ()
 
@@ -77,9 +84,16 @@ class VistaHistorico(QWidget):
         layout.addWidget(etiqueta)
         layout.addWidget(self._filtros())
 
+        fila_mensaje = QHBoxLayout()
         self.mensaje = QLabel()
         self.mensaje.setProperty("tipo", "nota")
-        layout.addWidget(self.mensaje)
+        self.boton_exportar = QPushButton("Exportar CSV")
+        self.boton_exportar.setProperty("tipo", "secundario")
+        self.boton_exportar.clicked.connect(self.pedir_exportacion)
+        fila_mensaje.addWidget(self.mensaje)
+        fila_mensaje.addStretch()
+        fila_mensaje.addWidget(self.boton_exportar)
+        layout.addLayout(fila_mensaje)
 
         self.grafica = QChartView()
         self.grafica.setRenderHint(QPainter.Antialiasing)
@@ -167,6 +181,8 @@ class VistaHistorico(QWidget):
             self.mostrar_error(MENSAJE_FECHAS)
             return
         self.variable_mostrada = variable
+        # Hasta que lleguen los datos nuevos no se exportan los de antes
+        self.boton_exportar.setEnabled(False)
         self.consulta_pedida.emit(variable, desde, hasta)
 
     def mostrar_error(self, texto: str) -> None:
@@ -174,6 +190,20 @@ class VistaHistorico(QWidget):
         self.mensaje.setText(texto)
         self.mensaje.style().unpolish(self.mensaje)
         self.mensaje.style().polish(self.mensaje)
+
+    def pedir_exportacion(self) -> None:
+        sugerido = f"historico_{self.variable_mostrada}_{datetime.now():%Y%m%d_%H%M}.csv"
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar histórico", sugerido,
+                                              "CSV (*.csv)")
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".csv"):
+            ruta += ".csv"
+        self.exportacion_pedida.emit(ruta)
+
+    def mostrar_exportado(self, ruta: str) -> None:
+        # La ruta entera no cabe: basta con el nombre del archivo
+        self._mostrar_nota(MENSAJE_EXPORTADO.format(Path(ruta).name))
 
     def _mostrar_nota(self, texto: str) -> None:
         self.mensaje.setProperty("tipo", "nota")
@@ -184,6 +214,9 @@ class VistaHistorico(QWidget):
     def mostrar_historico(self, filas: list[dict]) -> None:
         """Pinta lo que devuelve historico_lecturas de la variable pedida."""
         info = self.variables.get(self.variable_mostrada, {})
+        self.filas = filas
+        # Sin datos no hay nada que exportar
+        self.boton_exportar.setEnabled(bool(filas))
         if self.variable_mostrada and not filas:
             self._mostrar_nota(MENSAJE_VACIO)
         elif filas:
