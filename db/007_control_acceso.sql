@@ -69,8 +69,10 @@ END //
 
 CREATE PROCEDURE ultimas_lecturas(IN p_id_usuario INT)
 BEGIN
+    -- nivel_lectura está en 011_alertas.sql: normal, aviso o alarma (verde, ámbar o rojo)
     SELECT v.nombre AS variable, v.unidad, l.valor, l.fecha_hora,
-           v.minimo_normal, v.maximo_normal, s.nombre AS sector
+           v.minimo_normal, v.maximo_normal, s.nombre AS sector,
+           IFNULL(nivel_lectura(v.id_variable, l.valor), 'normal') AS estado
     FROM usuario u
     CROSS JOIN variable v
     JOIN dispositivo d ON d.id_dispositivo = v.id_sensor
