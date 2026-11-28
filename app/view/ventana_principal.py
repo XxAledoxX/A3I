@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from app.view.panel_equipos import PanelEquipos
 from app.view.panel_planta import PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
+from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
 from app.view.vista_solicitudes import VistaSolicitudes
 
@@ -33,7 +34,8 @@ MENUS = {
         ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
     ],
     "seguridad": [
-        ("Instalación", ["Cámaras", "Puertas y accesos", "Cronología", "Niveles"]),
+        ("Instalación", ["Cámaras", "Avisos y alarmas", "Puertas y accesos", "Cronología",
+                         "Niveles"]),
         ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
     ],
     "tech": [
@@ -101,6 +103,7 @@ class VentanaPrincipal(QMainWindow):
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         self.historico: VistaHistorico | None = None
         self.solicitudes: VistaSolicitudes | None = None
+        self.alertas: VistaAlertas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
         cuerpo.addWidget(self.paginas, 1)
@@ -198,6 +201,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo in ("Mis solicitudes", "Solicitudes y permisos"):
             self.solicitudes = VistaSolicitudes(titulo, self.perfil)
             return self.solicitudes
+        if titulo == "Avisos y alarmas":
+            self.alertas = VistaAlertas(titulo)
+            return self.alertas
 
         # El resto de secciones, de momento, son páginas vacías
         pagina = QWidget()

@@ -38,12 +38,14 @@ La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_a
 | Usuario | Para qué | Puede ejecutar |
 |---|---|---|
 | `a3i_login` | Iniciar sesión | `buscar_usuario`, `registrar_fallo`, `actualizar_intentos`, `actualizar_hash` |
-| `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
+| `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `alertas_usuario`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Nada: solo `SELECT` en `variable` e `INSERT` en `lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.
 
 ## Lecturas
+
+Cada lectura nueva pasa por el trigger de `db/011_alertas.sql`: crea un aviso si el valor está a menos del 10 % del ancho del rango de un límite y una alarma si se sale del rango o hay fuego (una sola alerta activa por variable). El reset trae las alertas del histórico, todas resueltas. Para ver alguna nueva: `python simulador.py --una-vez --fuera-de-rango`.
 
 Cuando una cuenta se bloquea, el trigger de `db/012_notificaciones.sql` avisa al jefe y al subjefe de Seguridad y del perfil de la cuenta (RF-006). `tech_bloqueado` ya trae sus avisos.
 
