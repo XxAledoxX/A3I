@@ -278,6 +278,30 @@ def rechazar_solicitud(id_usuario: int, id_solicitud: int, comentario: str = "")
     _decidir(id_usuario, id_solicitud, "rechazada", comentario)
 
 
+# Permisos de un solo uso (RF-077), con el usuario de BD del perfil
+
+def mis_permisos_activos(id_usuario: int) -> list[dict]:
+    """Permisos que se pueden empezar o que están en marcha, el que vence antes primero."""
+    return _consultar_todos(
+        "CALL mis_permisos_activos(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def iniciar_permiso(id_usuario: int, id_solicitud: int) -> None:
+    """Usa el permiso: solo se puede una vez y antes de que caduque."""
+    _ejecutar(
+        "CALL iniciar_permiso(%s, %s)", (id_usuario, id_solicitud), _credenciales_perfil()
+    )
+
+
+def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> None:
+    _ejecutar(
+        "CALL cerrar_permiso(%s, %s, %s)",
+        (id_usuario, id_solicitud, justificacion),
+        _credenciales_perfil(),
+    )
+
+
 # Simulador de lecturas (RF-029), con a3i_simulador
 
 def _credenciales_simulador() -> Credenciales:
