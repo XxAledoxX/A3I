@@ -44,28 +44,25 @@ DELIMITER //
 
 -- 'alarma' si el valor pasa un límite, 'aviso' si está a menos de
 -- porcentaje_aviso del ancho del rango de un límite y NULL si es normal.
--- En la llama, 1 es alarma. Los equipos en mantenimiento no se comparan,
--- salvo la llama
-CREATE FUNCTION tipo_alerta(p_id_variable INT, p_valor DECIMAL(7,2))
+-- En la llama, 1 es alarma. La usan el trigger y el panel (ultimas_lecturas)
+CREATE FUNCTION nivel_lectura(p_id_variable INT, p_valor DECIMAL(7,2))
 RETURNS VARCHAR(10)
 READS SQL DATA
 BEGIN
     DECLARE v_nombre VARCHAR(50);
     DECLARE v_minimo DECIMAL(7,2);
     DECLARE v_maximo DECIMAL(7,2);
-    DECLARE v_estado VARCHAR(20);
     DECLARE v_margen DECIMAL(9,4);
 
-    SELECT v.nombre, v.minimo_normal, v.maximo_normal, d.estado
-    INTO v_nombre, v_minimo, v_maximo, v_estado
-    FROM variable v
-    JOIN dispositivo d ON d.id_dispositivo = v.id_sensor
-    WHERE v.id_variable = p_id_variable;
+    SELECT nombre, minimo_normal, maximo_normal
+    INTO v_nombre, v_minimo, v_maximo
+    FROM variable
+    WHERE id_variable = p_id_variable;
 
     IF v_nombre = 'llama' THEN
         RETURN IF(p_valor = 1, 'alarma', NULL);
     END IF;
-    IF v_estado = 'mantenimiento' OR v_minimo IS NULL OR v_maximo IS NULL THEN
+    IF v_minimo IS NULL OR v_maximo IS NULL THEN
         RETURN NULL;
     END IF;
     IF p_valor < v_minimo OR p_valor > v_maximo THEN
@@ -78,6 +75,26 @@ BEGIN
         RETURN 'aviso';
     END IF;
     RETURN NULL;
+END //
+
+-- Lo mismo para crear alertas, pero los equipos en mantenimiento no se
+-- comparan, salvo la llama
+CREATE FUNCTION tipo_alerta(p_id_variable INT, p_valor DECIMAL(7,2))
+RETURNS VARCHAR(10)
+READS SQL DATA
+BEGIN
+    DECLARE v_nombre VARCHAR(50);
+    DECLARE v_estado VARCHAR(20);
+
+    SELECT v.nombre, d.estado INTO v_nombre, v_estado
+    FROM variable v
+    JOIN dispositivo d ON d.id_dispositivo = v.id_sensor
+    WHERE v.id_variable = p_id_variable;
+
+    IF v_estado = 'mantenimiento' AND v_nombre <> 'llama' THEN
+        RETURN NULL;
+    END IF;
+    RETURN nivel_lectura(p_id_variable, p_valor);
 END //
 
 DELIMITER ;

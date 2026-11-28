@@ -1,6 +1,7 @@
 """Histórico de una variable entre dos fechas, con gráfica y tabla."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from PySide6.QtCharts import (
     QAreaSeries,
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QDateTimeEdit,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -41,6 +43,7 @@ COLUMNAS_LLAMA = ["Fecha y hora", "Fuego", "Lecturas"]
 
 MENSAJE_FECHAS = "La fecha de inicio tiene que ser anterior a la de fin."
 MENSAJE_VACIO = "No hay lecturas entre esas fechas."
+MENSAJE_EXPORTADO = "Histórico exportado a {}."
 
 
 def _ms(fecha: datetime) -> float:
@@ -48,10 +51,16 @@ def _ms(fecha: datetime) -> float:
     return float(QDateTime(fecha).toMSecsSinceEpoch())
 
 
-def _celda(texto: str, alineacion=Qt.AlignRight) -> QTableWidgetItem:
-    celda = QTableWidgetItem(texto)
-    celda.setTextAlignment(alineacion | Qt.AlignVCenter)
-    return celda
+class Celda(QTableWidgetItem):
+    """Celda que se ordena por su valor y no por el texto (9,5 va antes que 12)."""
+
+    def __init__(self, texto: str, clave, alineacion=Qt.AlignRight) -> None:
+        super().__init__(texto)
+        self.clave = clave
+        self.setTextAlignment(alineacion | Qt.AlignVCenter)
+
+    def __lt__(self, otra: QTableWidgetItem) -> bool:
+        return self.clave < otra.clave
 
 
 class VistaHistorico(QWidget):
@@ -59,12 +68,16 @@ class VistaHistorico(QWidget):
 
     abierta = Signal()
     consulta_pedida = Signal(str, object, object)
+    # Ruta del CSV que ha elegido el usuario (RF-035)
+    exportacion_pedida = Signal(str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
         # Unidad y rango normal de cada variable, para la gráfica y la tabla
         self.variables: dict[str, dict] = {}
         self.variable_mostrada = ""
+        # Lo que se está viendo, para exportarlo
+        self.filas: list[dict] = []
         # Líneas de la banda de la gráfica (ver _crear_grafica)
         self._lineas_banda: tuple = ()
 
@@ -77,9 +90,16 @@ class VistaHistorico(QWidget):
         layout.addWidget(etiqueta)
         layout.addWidget(self._filtros())
 
+        fila_mensaje = QHBoxLayout()
         self.mensaje = QLabel()
         self.mensaje.setProperty("tipo", "nota")
-        layout.addWidget(self.mensaje)
+        self.boton_exportar = QPushButton("Exportar CSV")
+        self.boton_exportar.setProperty("tipo", "secundario")
+        self.boton_exportar.clicked.connect(self.pedir_exportacion)
+        fila_mensaje.addWidget(self.mensaje)
+        fila_mensaje.addStretch()
+        fila_mensaje.addWidget(self.boton_exportar)
+        layout.addLayout(fila_mensaje)
 
         self.grafica = QChartView()
         self.grafica.setRenderHint(QPainter.Antialiasing)
@@ -167,6 +187,8 @@ class VistaHistorico(QWidget):
             self.mostrar_error(MENSAJE_FECHAS)
             return
         self.variable_mostrada = variable
+        # Hasta que lleguen los datos nuevos no se exportan los de antes
+        self.boton_exportar.setEnabled(False)
         self.consulta_pedida.emit(variable, desde, hasta)
 
     def mostrar_error(self, texto: str) -> None:
@@ -174,6 +196,20 @@ class VistaHistorico(QWidget):
         self.mensaje.setText(texto)
         self.mensaje.style().unpolish(self.mensaje)
         self.mensaje.style().polish(self.mensaje)
+
+    def pedir_exportacion(self) -> None:
+        sugerido = f"historico_{self.variable_mostrada}_{datetime.now():%Y%m%d_%H%M}.csv"
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar histórico", sugerido,
+                                              "CSV (*.csv)")
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".csv"):
+            ruta += ".csv"
+        self.exportacion_pedida.emit(ruta)
+
+    def mostrar_exportado(self, ruta: str) -> None:
+        # La ruta entera no cabe: basta con el nombre del archivo
+        self._mostrar_nota(MENSAJE_EXPORTADO.format(Path(ruta).name))
 
     def _mostrar_nota(self, texto: str) -> None:
         self.mensaje.setProperty("tipo", "nota")
@@ -184,6 +220,9 @@ class VistaHistorico(QWidget):
     def mostrar_historico(self, filas: list[dict]) -> None:
         """Pinta lo que devuelve historico_lecturas de la variable pedida."""
         info = self.variables.get(self.variable_mostrada, {})
+        self.filas = filas
+        # Sin datos no hay nada que exportar
+        self.boton_exportar.setEnabled(bool(filas))
         if self.variable_mostrada and not filas:
             self._mostrar_nota(MENSAJE_VACIO)
         elif filas:
@@ -198,20 +237,27 @@ class VistaHistorico(QWidget):
         unidad = info.get("unidad", "")
         self.tabla.setColumnCount(len(columnas))
         self.tabla.setHorizontalHeaderLabels(columnas)
+        # Mientras se rellena no se ordena: si no, las filas cambian de sitio a medias
+        self.tabla.setSortingEnabled(False)
         self.tabla.setRowCount(len(filas))
         for i, fila in enumerate(filas):
-            fecha = fila["fecha_hora"].strftime("%d/%m/%Y %H:%M")
+            fecha = fila["fecha_hora"]
+            self.tabla.setItem(i, 0, Celda(fecha.strftime("%d/%m/%Y %H:%M"), fecha, Qt.AlignLeft))
             if es_llama:
-                textos = ["Sí" if fila["valor_maximo"] else "No"]
+                # Sí o No se lee mejor centrado
+                valores = [("Sí" if fila["valor_maximo"] else "No", fila["valor_maximo"],
+                            Qt.AlignCenter)]
             else:
-                textos = [f"{formatear_numero(fila[c])} {unidad}".strip()
-                          for c in ("valor_medio", "valor_minimo", "valor_maximo")]
-            self.tabla.setItem(i, 0, _celda(fecha, Qt.AlignLeft))
-            # Sí o No se lee mejor centrado; los números, a la derecha
-            alineacion = Qt.AlignCenter if es_llama else Qt.AlignRight
-            for j, texto in enumerate(textos, start=1):
-                self.tabla.setItem(i, j, _celda(texto, alineacion))
-            self.tabla.setItem(i, len(textos) + 1, _celda(str(fila["lecturas"])))
+                valores = [(f"{formatear_numero(fila[c])} {unidad}".strip(), fila[c],
+                            Qt.AlignRight)
+                           for c in ("valor_medio", "valor_minimo", "valor_maximo")]
+            for j, (texto, clave, alineacion) in enumerate(valores, start=1):
+                self.tabla.setItem(i, j, Celda(texto, clave, alineacion))
+            self.tabla.setItem(i, len(valores) + 1,
+                               Celda(str(fila["lecturas"]), fila["lecturas"]))
+        # Se ordena pulsando la cabecera (HU-10). Por defecto, por fecha
+        self.tabla.setSortingEnabled(True)
+        self.tabla.sortByColumn(0, Qt.AscendingOrder)
 
     def _crear_grafica(self, filas: list[dict], info: dict) -> QChart:
         # QtCharts no lee a3i.qss: los colores se cogen de PALETA
