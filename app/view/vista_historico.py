@@ -51,10 +51,16 @@ def _ms(fecha: datetime) -> float:
     return float(QDateTime(fecha).toMSecsSinceEpoch())
 
 
-def _celda(texto: str, alineacion=Qt.AlignRight) -> QTableWidgetItem:
-    celda = QTableWidgetItem(texto)
-    celda.setTextAlignment(alineacion | Qt.AlignVCenter)
-    return celda
+class Celda(QTableWidgetItem):
+    """Celda que se ordena por su valor y no por el texto (9,5 va antes que 12)."""
+
+    def __init__(self, texto: str, clave, alineacion=Qt.AlignRight) -> None:
+        super().__init__(texto)
+        self.clave = clave
+        self.setTextAlignment(alineacion | Qt.AlignVCenter)
+
+    def __lt__(self, otra: QTableWidgetItem) -> bool:
+        return self.clave < otra.clave
 
 
 class VistaHistorico(QWidget):
@@ -231,20 +237,27 @@ class VistaHistorico(QWidget):
         unidad = info.get("unidad", "")
         self.tabla.setColumnCount(len(columnas))
         self.tabla.setHorizontalHeaderLabels(columnas)
+        # Mientras se rellena no se ordena: si no, las filas cambian de sitio a medias
+        self.tabla.setSortingEnabled(False)
         self.tabla.setRowCount(len(filas))
         for i, fila in enumerate(filas):
-            fecha = fila["fecha_hora"].strftime("%d/%m/%Y %H:%M")
+            fecha = fila["fecha_hora"]
+            self.tabla.setItem(i, 0, Celda(fecha.strftime("%d/%m/%Y %H:%M"), fecha, Qt.AlignLeft))
             if es_llama:
-                textos = ["Sí" if fila["valor_maximo"] else "No"]
+                # Sí o No se lee mejor centrado
+                valores = [("Sí" if fila["valor_maximo"] else "No", fila["valor_maximo"],
+                            Qt.AlignCenter)]
             else:
-                textos = [f"{formatear_numero(fila[c])} {unidad}".strip()
-                          for c in ("valor_medio", "valor_minimo", "valor_maximo")]
-            self.tabla.setItem(i, 0, _celda(fecha, Qt.AlignLeft))
-            # Sí o No se lee mejor centrado; los números, a la derecha
-            alineacion = Qt.AlignCenter if es_llama else Qt.AlignRight
-            for j, texto in enumerate(textos, start=1):
-                self.tabla.setItem(i, j, _celda(texto, alineacion))
-            self.tabla.setItem(i, len(textos) + 1, _celda(str(fila["lecturas"])))
+                valores = [(f"{formatear_numero(fila[c])} {unidad}".strip(), fila[c],
+                            Qt.AlignRight)
+                           for c in ("valor_medio", "valor_minimo", "valor_maximo")]
+            for j, (texto, clave, alineacion) in enumerate(valores, start=1):
+                self.tabla.setItem(i, j, Celda(texto, clave, alineacion))
+            self.tabla.setItem(i, len(valores) + 1,
+                               Celda(str(fila["lecturas"]), fila["lecturas"]))
+        # Se ordena pulsando la cabecera (HU-10). Por defecto, por fecha
+        self.tabla.setSortingEnabled(True)
+        self.tabla.sortByColumn(0, Qt.AscendingOrder)
 
     def _crear_grafica(self, filas: list[dict], info: dict) -> QChart:
         # QtCharts no lee a3i.qss: los colores se cogen de PALETA
