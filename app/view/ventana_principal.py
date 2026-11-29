@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -21,6 +22,8 @@ from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
+from app.view.vista_permisos import VistaPermisos
+from app.view.vista_por_aprobar import VistaPorAprobar
 from app.view.vista_solicitudes import VistaSolicitudes
 
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
@@ -32,12 +35,12 @@ SECCION_ALERTAS = "Avisos y alarmas"
 MENUS = {
     "cientificos": [
         ("Planta", ["Panel de planta", "Histórico", "Actuadores", "Avisos y alarmas"]),
-        ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
+        ("Gestión", ["Mis solicitudes", "Mis permisos activos", "Por aprobar", "Registro"]),
     ],
     "seguridad": [
         ("Instalación", ["Cámaras", "Avisos y alarmas", "Puertas y accesos", "Cronología",
                          "Niveles"]),
-        ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
+        ("Gestión", ["Mis solicitudes", "Mis permisos activos", "Por aprobar", "Registro"]),
     ],
     "tech": [
         ("Equipos y cuentas", ["Dispositivos", "Configuración", "Cuentas"]),
@@ -70,6 +73,15 @@ ETIQUETAS_RANGO = {
 SOLO_JEFES = {"Niveles"}
 RANGOS_JEFE = {"jefe_perfil", "subjefe_perfil"}
 
+# Por aprobar solo lo ven quienes pueden aprobar algo (regla N+1, RF-076)
+SOLO_APROBADORES = {"Por aprobar"}
+RANGOS_APROBADOR = {"jefe_sector", "subjefe_sector", "jefe_perfil", "subjefe_perfil"}
+
+
+def ve_por_aprobar(rango: str) -> bool:
+    """True si el rango puede aprobar solicitudes."""
+    return rango in RANGOS_APROBADOR
+
 
 def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     """Devuelve los grupos del menú que puede ver el usuario."""
@@ -77,6 +89,8 @@ def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     for grupo, opciones in MENUS[perfil]:
         if rango not in RANGOS_JEFE:
             opciones = [o for o in opciones if o not in SOLO_JEFES]
+        if not ve_por_aprobar(rango):
+            opciones = [o for o in opciones if o not in SOLO_APROBADORES]
         grupos.append((grupo, opciones))
     return grupos
 
@@ -104,6 +118,8 @@ class VentanaPrincipal(QMainWindow):
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         self.historico: VistaHistorico | None = None
         self.solicitudes: VistaSolicitudes | None = None
+        self.por_aprobar: VistaPorAprobar | None = None
+        self.permisos: VistaPermisos | None = None
         self.alertas: VistaAlertas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
@@ -219,9 +235,23 @@ class VentanaPrincipal(QMainWindow):
         if titulo == "Histórico":
             self.historico = VistaHistorico(titulo)
             return self.historico
-        if titulo in ("Mis solicitudes", "Solicitudes y permisos"):
+        if titulo == "Mis solicitudes":
             self.solicitudes = VistaSolicitudes(titulo, self.perfil)
             return self.solicitudes
+        if titulo == "Mis permisos activos":
+            self.permisos = VistaPermisos(titulo)
+            return self.permisos
+        if titulo == "Solicitudes y permisos":
+            # Tech: las dos vistas en pestañas; cada una se recarga al mostrarse
+            self.solicitudes = VistaSolicitudes("Mis solicitudes", self.perfil)
+            self.permisos = VistaPermisos("Mis permisos activos")
+            pestanas = QTabWidget()
+            pestanas.addTab(self.solicitudes, "Mis solicitudes")
+            pestanas.addTab(self.permisos, "Mis permisos activos")
+            return pestanas
+        if titulo == "Por aprobar":
+            self.por_aprobar = VistaPorAprobar(titulo)
+            return self.por_aprobar
         if titulo == SECCION_ALERTAS:
             self.alertas = VistaAlertas(titulo)
             return self.alertas
