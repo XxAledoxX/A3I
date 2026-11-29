@@ -7,6 +7,7 @@ en una transacción que se deshace al acabar.
 """
 
 import unittest
+from datetime import datetime, timedelta
 from unittest import mock
 
 from app.model import repositorio
@@ -72,12 +73,17 @@ class PruebasListado(PruebaConTransaccion):
         self.assertEqual(self._alertas("cientifico1", perfil="seguridad"), [])
 
     def test_resueltas_solo_de_las_ultimas_horas(self):
-        self.assertEqual(self._alertas("jefe_cien", horas=24), [])
+        # Según la hora del reset, puede haber alguna del histórico de hoy
+        recientes = self._alertas("jefe_cien", horas=24)
+        limite = datetime.now() - timedelta(hours=24, minutes=1)
+        for alerta in recientes:
+            self.assertGreater(alerta["fecha_resolucion"], limite)
+        self.assertLess(len(recientes), len(self._alertas("jefe_cien")))
 
     def test_activas_salen_siempre_y_primero_las_alarmas(self):
         repositorio.insertar_lectura(self.ids["calidad_aire"], 860)
         repositorio.insertar_lectura(self.ids["caudal"], 5.0)
-        alertas = self._alertas("jefe_cien", horas=24)
+        alertas = [a for a in self._alertas("jefe_cien", horas=24) if a["estado"] != "resuelta"]
         self.assertEqual([(a["variable"], a["tipo"]) for a in alertas],
                          [("caudal", "alarma"), ("calidad_aire", "aviso")])
 
