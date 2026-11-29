@@ -21,6 +21,7 @@ from app.view.panel_planta import PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
+from app.view.vista_por_aprobar import VistaPorAprobar
 from app.view.vista_solicitudes import VistaSolicitudes
 
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
@@ -69,6 +70,15 @@ ETIQUETAS_RANGO = {
 SOLO_JEFES = {"Niveles"}
 RANGOS_JEFE = {"jefe_perfil", "subjefe_perfil"}
 
+# Por aprobar solo lo ven quienes pueden aprobar algo (regla N+1, RF-076)
+SOLO_APROBADORES = {"Por aprobar"}
+RANGOS_APROBADOR = {"jefe_sector", "subjefe_sector", "jefe_perfil", "subjefe_perfil"}
+
+
+def ve_por_aprobar(rango: str) -> bool:
+    """True si el rango puede aprobar solicitudes."""
+    return rango in RANGOS_APROBADOR
+
 
 def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     """Devuelve los grupos del menú que puede ver el usuario."""
@@ -76,6 +86,8 @@ def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     for grupo, opciones in MENUS[perfil]:
         if rango not in RANGOS_JEFE:
             opciones = [o for o in opciones if o not in SOLO_JEFES]
+        if not ve_por_aprobar(rango):
+            opciones = [o for o in opciones if o not in SOLO_APROBADORES]
         grupos.append((grupo, opciones))
     return grupos
 
@@ -103,6 +115,7 @@ class VentanaPrincipal(QMainWindow):
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         self.historico: VistaHistorico | None = None
         self.solicitudes: VistaSolicitudes | None = None
+        self.por_aprobar: VistaPorAprobar | None = None
         self.alertas: VistaAlertas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
@@ -201,6 +214,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo in ("Mis solicitudes", "Solicitudes y permisos"):
             self.solicitudes = VistaSolicitudes(titulo, self.perfil)
             return self.solicitudes
+        if titulo == "Por aprobar":
+            self.por_aprobar = VistaPorAprobar(titulo)
+            return self.por_aprobar
         if titulo == "Avisos y alarmas":
             self.alertas = VistaAlertas(titulo)
             return self.alertas
