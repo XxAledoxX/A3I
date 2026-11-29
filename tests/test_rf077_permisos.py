@@ -17,8 +17,10 @@ from tests.bd import PruebaConTransaccion, hay_bd
 
 # Lo deja db/015_permisos.sql: aprobado hace dos horas y sin empezar
 MOTIVO_CADUCADO = "Permiso de prueba sin empezar"
+# También del 015: empezado hace dos horas y media y dura 30 minutos
+MOTIVO_AGOTADO = "Permiso de prueba con el tiempo agotado"
 COLUMNAS = {"id_solicitud", "tipo", "sector", "dispositivo", "fase", "fecha_inicio",
-            "fecha_limite"}
+            "fecha_limite", "tiempo_agotado"}
 
 
 @unittest.skipUnless(hay_bd(), "MariaDB no disponible")
@@ -68,6 +70,11 @@ class PruebasPermisos(PruebaConTransaccion):
             filas = repositorio.mis_solicitudes(self._id("seguridad1"))
         return next(f for f in filas if f["id_solicitud"] == id_solicitud)
 
+    def _de_prueba(self, motivo: str) -> int:
+        with self._como("seguridad1"):
+            filas = repositorio.mis_solicitudes(self._id("seguridad1"))
+        return next(f["id_solicitud"] for f in filas if f["motivo"] == motivo)
+
     def _error(self, funcion, *args) -> str:
         with self.assertRaises(ErrorRegla) as error:
             funcion(*args)
@@ -81,6 +88,7 @@ class PruebasPermisos(PruebaConTransaccion):
         self.assertEqual(set(fila), COLUMNAS)
         self.assertEqual((fila["fase"], fila["sector"]), ("autorizada", "critico"))
         self.assertIsNone(fila["fecha_inicio"])
+        self.assertFalse(fila["tiempo_agotado"])
         # Hasta cuándo se puede empezar
         self.assertEqual(fila["fecha_limite"], self._solicitud(id_solicitud)["fecha_caducidad"])
 
@@ -91,6 +99,7 @@ class PruebasPermisos(PruebaConTransaccion):
         self.assertEqual(fila["fase"], "ejecucion")
         # Una vez empezado dura duracion_min (30 min)
         self.assertEqual(fila["fecha_limite"] - fila["fecha_inicio"], timedelta(minutes=30))
+        self.assertFalse(fila["tiempo_agotado"])
         self.assertEqual(self._solicitud(id_solicitud)["fase"], "ejecucion")
 
     def test_cerrar(self):
@@ -126,13 +135,23 @@ class PruebasPermisos(PruebaConTransaccion):
     # Caducidad
 
     def test_sin_empezar_caduca(self):
-        with self._como("seguridad1"):
-            filas = repositorio.mis_solicitudes(self._id("seguridad1"))
-        id_solicitud = next(f["id_solicitud"] for f in filas if f["motivo"] == MOTIVO_CADUCADO)
+        id_solicitud = self._de_prueba(MOTIVO_CADUCADO)
         self.assertNotIn(id_solicitud, self._activos())
         self.assertEqual(self._error(self._iniciar, id_solicitud), "El permiso ha caducado")
         fila = self._solicitud(id_solicitud)
         self.assertEqual((fila["estado"], fila["fase"]), ("caducada", None))
+
+    def test_tiempo_agotado_sigue_saliendo(self):
+        id_solicitud = self._de_prueba(MOTIVO_AGOTADO)
+        fila = self._activos()[id_solicitud]
+        self.assertEqual(fila["fase"], "ejecucion")
+        self.assertTrue(fila["tiempo_agotado"])
+
+    def test_tiempo_agotado_se_cierra(self):
+        id_solicitud = self._de_prueba(MOTIVO_AGOTADO)
+        self._cerrar(id_solicitud)
+        self.assertNotIn(id_solicitud, self._activos())
+        self.assertEqual(self._solicitud(id_solicitud)["fase"], "cierre")
 
     # Lo que no se puede hacer
 
