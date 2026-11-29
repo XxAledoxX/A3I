@@ -1,6 +1,7 @@
 -- Aprobar y rechazar solicitudes. Quién puede hacerlo está en puede_aprobar,
--- con la regla N+1 de Assets/Models/vigente/Reglas-acceso.pdf. Los tipos que
--- aún no tienen regla no los puede aprobar nadie
+-- con la regla N+1 de Assets/Models/vigente/Reglas-acceso.pdf. Revisión,
+-- mantenimiento y cambio de equipo siguen la misma regla que el acceso, según
+-- el sector del dispositivo. Los tipos que aún no tienen regla no los aprueba nadie
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -16,12 +17,13 @@ BEGIN
 
     SELECT CASE
                -- Sector crítico: jefe o subjefe de perfil de Seguridad con nivel 4
-               WHEN s.tipo = 'acceso_sector' AND se.nivel = 3 THEN
+               WHEN s.tipo IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo')
+                    AND se.nivel = 3 THEN
                    u.perfil = 'seguridad'
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
                    AND u.nivel >= 4
                -- Otro sector de nivel N: jefe o subjefe de ese sector con nivel N+1
-               WHEN s.tipo = 'acceso_sector' THEN
+               WHEN s.tipo IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo') THEN
                    u.perfil = se.perfil
                    AND u.rango IN ('jefe_sector', 'subjefe_sector')
                    AND u.id_sector = se.id_sector
@@ -94,7 +96,8 @@ BEGIN
     IF v_estado <> 'pendiente' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La solicitud ya no está pendiente';
     END IF;
-    IF v_tipo NOT IN ('acceso_sector', 'accion_restringida') THEN
+    IF v_tipo NOT IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo',
+                      'accion_restringida') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Aún no está decidido quién aprueba este tipo';
     END IF;
     IF NOT puede_aprobar(p_id_usuario, p_id_solicitud) THEN
