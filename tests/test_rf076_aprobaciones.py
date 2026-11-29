@@ -82,7 +82,7 @@ class PruebasAprobaciones(PruebaConTransaccion):
     def test_acceso_al_cientifico_lo_aprueba_su_jefe_de_sector(self):
         id_solicitud = self._pedir_acceso("cientifico2", "cientifico")
         self.assertIn(id_solicitud, self._por_aprobar("jefesector_cien"))
-        # subjefe_cien es del sector pero tiene nivel 2; jefe_cien es jefe de perfil
+        # subjefe_cien y jefe_cien son de perfil, no de sector
         for login in ("subjefe_cien", "jefe_cien", "jefe_seg", "jefesector_seg"):
             with self.subTest(login=login):
                 self.assertNotIn(id_solicitud, self._por_aprobar(login))
@@ -94,14 +94,48 @@ class PruebasAprobaciones(PruebaConTransaccion):
             with self.subTest(login=login):
                 self.assertNotIn(id_solicitud, self._por_aprobar(login))
 
-    def test_tipo_sin_regla_no_lo_aprueba_nadie(self):
-        id_solicitud = self._pedir_revision("tech1", "general", "camara")
-        for login in ("jefe_tech", "subjefe_tech"):
-            with self.subTest(login=login):
-                self.assertNotIn(id_solicitud, self._por_aprobar(login))
+    def _pedir_trabajo(self, tipo: str, sector: str, dispositivo: str) -> int:
+        with self._como("tech1"):
+            filas = repositorio.dispositivos_sector(self._id("tech1"), self.sectores[sector])
+            id_dispositivo = next(f["id_dispositivo"] for f in filas if f["nombre"] == dispositivo)
+            return repositorio.crear_solicitud(self._id("tech1"), tipo, "normal", "Prueba",
+                                               self.sectores[sector], 30, id_dispositivo)
+
+    def test_trabajos_de_tech_siguen_la_regla_n_mas_1(self):
+        # Por el sector del dispositivo, como el acceso. Solo se mira por_aprobar:
+        # aprobarla desde otro usuario de BD esperaría a la conexión de tech1
+        casos = [
+            ("mantenimiento", "general", "barrera", "jefesector_seg"),
+            ("cambio_equipo", "cientifico", "bomba_agua", "jefesector_cien"),
+            ("mantenimiento", "critico", "turbina", "jefe_seg"),
+            ("cambio_equipo", "critico", "turbina", "subjefe_seg"),
+        ]
+        for tipo, sector, dispositivo, aprobador in casos:
+            with self.subTest(tipo=tipo, sector=sector):
+                id_solicitud = self._pedir_trabajo(tipo, sector, dispositivo)
+                self.assertIn(id_solicitud, self._por_aprobar(aprobador))
+                for login in ("jefe_tech", "subjefe_tech", "jefe_cien"):
+                    self.assertNotIn(id_solicitud, self._por_aprobar(login))
+
+    def test_jefe_de_tech_no_aprueba_trabajos_de_tech(self):
+        id_solicitud = self._pedir_trabajo("mantenimiento", "general", "camara")
         with self.assertRaises(ErrorRegla) as error:
             self._aprobar("jefe_tech", id_solicitud)
-        self.assertEqual(str(error.exception), "Aún no está decidido quién aprueba este tipo")
+        self.assertEqual(str(error.exception), "No tienes autoridad para decidir esta solicitud")
+
+    def test_revision_la_aprueba_el_jefe_del_sector_del_dispositivo(self):
+        casos = [
+            ("seguridad1", "general", "camara", "jefesector_seg", "subjefe_seg"),
+            ("cientifico2", "cientifico", "bomba_agua", "jefesector_cien", "jefe_cien"),
+            ("seguridad1", "critico", "turbina", "jefe_seg", "jefesector_seg"),
+        ]
+        for solicitante, sector, dispositivo, aprobador, sin_autoridad in casos:
+            with self.subTest(sector=sector):
+                id_solicitud = self._pedir_revision(solicitante, sector, dispositivo)
+                self.assertNotIn(id_solicitud, self._por_aprobar(sin_autoridad))
+                self._aprobar(aprobador, id_solicitud)
+                fila = self._solicitud(solicitante, id_solicitud)
+                self.assertEqual((fila["estado"], fila["fase"]), ("aceptada", "autorizada"))
 
     # Aprobar y rechazar
 
