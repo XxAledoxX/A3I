@@ -17,10 +17,7 @@ from PySide6.QtWidgets import (
 
 from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import ETIQUETAS_SECTOR, poner_estado
-from app.view.vista_solicitudes import ETIQUETAS_TIPO, _celda
-
-ETIQUETAS_FASE = {"autorizada": "Autorizada", "ejecucion": "En ejecución"}
-COLORES_FASE = {"ejecucion": "ok"}
+from app.view.vista_solicitudes import COLORES_FASE, ETIQUETAS_FASE, ETIQUETAS_TIPO, _celda
 
 COLUMNAS = ["Tipo", "Sector", "Dispositivo", "Fase", "Inicio", "Fecha límite", ""]
 
