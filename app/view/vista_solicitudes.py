@@ -50,6 +50,9 @@ ETIQUETAS_ESTADO = {
     "caducada": "Caducada",
 }
 COLORES_ESTADO = {"aceptada": "ok", "rechazada": "alarma"}
+# Las aceptadas enseñan su fase en lugar de «Aceptada»
+ETIQUETAS_FASE = {"autorizada": "Autorizada", "ejecucion": "En ejecución", "cierre": "Cerrada"}
+COLORES_FASE = {"autorizada": "ok", "ejecucion": "ok", "cierre": "neutro"}
 
 COLUMNAS = ["Fecha", "Tipo", "Dispositivo", "Sector", "Estado", "Aprobaciones", ""]
 APROBACIONES_NECESARIAS = 1
@@ -64,6 +67,13 @@ MENSAJE_SECTOR = "Elige el sector"
 MENSAJE_DISPOSITIVO = "Elige el dispositivo"
 MENSAJE_VACIA = "Todavía no has hecho ninguna solicitud."
 PREGUNTA_CANCELAR = "¿Cancelar la solicitud?"
+
+
+def estado_mostrado(estado: str, fase: str | None) -> tuple[str, str]:
+    """Color y texto de la columna Estado: las aceptadas enseñan su fase."""
+    if estado == "aceptada" and fase in ETIQUETAS_FASE:
+        return COLORES_FASE[fase], ETIQUETAS_FASE[fase]
+    return COLORES_ESTADO.get(estado, "neutro"), ETIQUETAS_ESTADO.get(estado, estado)
 
 
 def _celda(texto: str) -> QTableWidgetItem:
@@ -290,8 +300,7 @@ class VistaSolicitudes(QWidget):
                 self.tabla.setItem(i, j, _celda(texto))
 
             estado = QLabel()
-            poner_estado(estado, COLORES_ESTADO.get(fila["estado"], "neutro"),
-                         ETIQUETAS_ESTADO.get(fila["estado"], fila["estado"]))
+            poner_estado(estado, *estado_mostrado(fila["estado"], fila["fase"]))
             self.tabla.setCellWidget(i, 4, self._centrado(estado))
             self.tabla.setItem(
                 i, 5, _celda(f"{fila['aprobaciones']} de {APROBACIONES_NECESARIAS}"))
