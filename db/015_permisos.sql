@@ -94,7 +94,8 @@ BEGIN
 END //
 
 -- Los que todavía se pueden empezar y los que están en marcha. fecha_limite es
--- hasta cuándo se puede empezar o, si ya empezó, cuándo se acaba
+-- hasta cuándo se puede empezar o, si ya empezó, cuándo se acaba. Los que se
+-- pasan de tiempo siguen saliendo, con tiempo_agotado, hasta que se cierran
 CREATE PROCEDURE mis_permisos_activos(IN p_id_usuario INT)
 BEGIN
     CALL caducar_permisos();
@@ -102,7 +103,9 @@ BEGIN
     SELECT s.id_solicitud, s.tipo, se.nombre AS sector, d.nombre AS dispositivo, s.fase,
            s.fecha_inicio,
            IF(s.fase = 'autorizada', s.fecha_caducidad,
-              s.fecha_inicio + INTERVAL s.duracion_min MINUTE) AS fecha_limite
+              s.fecha_inicio + INTERVAL s.duracion_min MINUTE) AS fecha_limite,
+           s.fase = 'ejecucion'
+               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario AND s.estado = 'aceptada'
     JOIN sector se ON se.id_sector = s.id_sector
@@ -111,8 +114,7 @@ BEGIN
     WHERE u.id_usuario = p_id_usuario
       AND u.estado = 'activo'
       AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1)
-      AND (s.fase = 'autorizada'
-           OR (s.fase = 'ejecucion' AND NOW() < s.fecha_inicio + INTERVAL s.duracion_min MINUTE))
+      AND s.fase IN ('autorizada', 'ejecucion')
     ORDER BY fecha_limite, s.id_solicitud;
 END //
 
@@ -146,5 +148,23 @@ WHERE u.login = 'seguridad1' AND s.nombre = 'critico';
 
 INSERT INTO aprobacion (id_solicitud, id_usuario, decision, fecha)
 SELECT LAST_INSERT_ID(), id_usuario, 'aceptada', NOW() - INTERVAL 2 HOUR
+FROM usuario
+WHERE login = 'jefe_seg';
+
+-- Otro de seguridad1 empezado hace dos horas y media que dura 30 minutos, para probar
+-- el tiempo agotado
+INSERT INTO solicitud (tipo, prioridad, estado, fase, motivo, id_solicitante, id_ejecutor,
+                       id_sector, duracion_min, fecha_creacion, fecha_resolucion,
+                       fecha_caducidad, fecha_inicio)
+SELECT 'acceso_sector', 'normal', 'aceptada', 'ejecucion', 'Permiso de prueba con el tiempo agotado',
+       u.id_usuario, u.id_usuario, s.id_sector, 30,
+       NOW() - INTERVAL 4 HOUR, NOW() - INTERVAL 3 HOUR, NOW() - INTERVAL 2 HOUR,
+       NOW() - INTERVAL 2 HOUR - INTERVAL 30 MINUTE
+FROM usuario u
+CROSS JOIN sector s
+WHERE u.login = 'seguridad1' AND s.nombre = 'critico';
+
+INSERT INTO aprobacion (id_solicitud, id_usuario, decision, fecha)
+SELECT LAST_INSERT_ID(), id_usuario, 'aceptada', NOW() - INTERVAL 3 HOUR
 FROM usuario
 WHERE login = 'jefe_seg';
