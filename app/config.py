@@ -46,6 +46,9 @@ MINUTOS_INACTIVIDAD = 10
 # Cada cuántos segundos se vuelven a pedir los datos del panel
 SEGUNDOS_REFRESCO = 5
 
+# Las alertas van más rápido: una alarma tiene que verse en menos de 2 s (RNF-11)
+SEGUNDOS_REFRESCO_ALERTAS = 1
+
 # Cada cuántos segundos mete el simulador una lectura de cada variable
 SEGUNDOS_SIMULADOR = 5
 

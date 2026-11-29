@@ -96,6 +96,9 @@ class ControladorLogin:
                 self.ventana_principal.alertas, usuario.id_usuario
             )
             self._avisar_sin_conexion(self.controlador_alertas)
+            self.controlador_alertas.alarmas_activas.connect(
+                self.ventana_principal.mostrar_alarmas
+            )
             self.controlador_alertas.iniciar()
 
     def iniciar_refresco(self, usuario: Usuario) -> None:

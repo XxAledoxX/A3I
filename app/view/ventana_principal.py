@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.view.panel_equipos import PanelEquipos
-from app.view.panel_planta import PanelPlanta
+from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
@@ -26,6 +26,7 @@ from app.view.vista_solicitudes import VistaSolicitudes
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
 
 MENSAJE_SIN_CONEXION = "Sin conexión · Reintentando…"
+SECCION_ALERTAS = "Avisos y alarmas"
 
 # Secciones del menú de cada perfil (sacadas de los mockups)
 MENUS = {
@@ -126,6 +127,15 @@ class VentanaPrincipal(QMainWindow):
         layout.addWidget(titulo)
         layout.addStretch()
 
+        # Aviso de alarma activa, se vea la pantalla que se vea (RNF-11)
+        self.aviso_alarma = QPushButton()
+        self.aviso_alarma.setProperty("tipo", "peligro")
+        self.aviso_alarma.setToolTip("Ver avisos y alarmas")
+        self.aviso_alarma.clicked.connect(self.ir_a_alertas)
+        self.aviso_alarma.hide()
+        layout.addWidget(self.aviso_alarma)
+        layout.addSpacing(12)
+
         # Aviso de pérdida de conexión, oculto mientras llegan datos
         self.aviso_conexion = QLabel(MENSAJE_SIN_CONEXION)
         self.aviso_conexion.setProperty("estado", "alarma")
@@ -156,6 +166,17 @@ class VentanaPrincipal(QMainWindow):
     def mostrar_sin_conexion(self, visible: bool) -> None:
         """Muestra u oculta el aviso de «Sin conexión»."""
         self.aviso_conexion.setVisible(visible)
+
+    def mostrar_alarmas(self, variables: list[str]) -> None:
+        """Enseña las variables con alarma activa, u oculta el aviso si no hay."""
+        nombres = [ETIQUETAS_VARIABLE.get(v, v) for v in variables]
+        self.aviso_alarma.setText("Alarma: " + ", ".join(nombres))
+        self.aviso_alarma.setVisible(bool(variables))
+
+    def ir_a_alertas(self) -> None:
+        for boton in self.botones_menu.buttons():
+            if boton.text() == SECCION_ALERTAS:
+                boton.click()
 
     def mostrar_usuario(self, nombre: str, perfil: str, nivel: int, rango: str) -> None:
         """Rellena la cabecera con los datos del usuario."""
@@ -201,7 +222,7 @@ class VentanaPrincipal(QMainWindow):
         if titulo in ("Mis solicitudes", "Solicitudes y permisos"):
             self.solicitudes = VistaSolicitudes(titulo, self.perfil)
             return self.solicitudes
-        if titulo == "Avisos y alarmas":
+        if titulo == SECCION_ALERTAS:
             self.alertas = VistaAlertas(titulo)
             return self.alertas
 
