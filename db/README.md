@@ -7,7 +7,7 @@ Para crear o resetear la BD:
    Para generarlas todas de una vez:
 
    ```
-   for v in DB_PASSWORD DB_PASSWORD_LOGIN DB_PASSWORD_CIENTIFICOS DB_PASSWORD_SEGURIDAD DB_PASSWORD_TECH DB_SIMULADOR_PASSWORD; do
+   for v in DB_PASSWORD_LOGIN DB_PASSWORD_CIENTIFICOS DB_PASSWORD_SEGURIDAD DB_PASSWORD_TECH DB_SIMULADOR_PASSWORD; do
        sed -i.bak "s/^$v=.*/$v=$(openssl rand -hex 24)/" .env
    done
    rm .env.bak
@@ -20,6 +20,17 @@ Hay que repetirlo después de cada `git pull` que cambie algo en `db/`.
 
 Si MariaDB se actualiza y el reset da `Column count of mysql.proc is wrong`, ejecuta `sudo mariadb-upgrade` y reinicia MariaDB (`sudo systemctl restart mariadb`). En Arch, todo con `sudo`, porque root entra por `unix_socket`.
 
+## Pruebas de restricciones
+
+`tests/sql/` tiene inserciones que tienen que fallar por un CHECK, una UNIQUE o una PK. Cada archivo acaba con ROLLBACK y no deja datos. Después del reset:
+
+```
+sudo mariadb --force < tests/sql/pruebas_010.sql
+sudo mariadb --force < tests/sql/pruebas_013.sql
+```
+
+`--force` sigue tras cada error. Cada inserción marcada con «FALLA» tiene que dar error con el nombre de su restricción.
+
 ## Usuarios de BD
 
 La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_acceso.sql`).
@@ -27,13 +38,16 @@ La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_a
 | Usuario | Para qué | Puede ejecutar |
 |---|---|---|
 | `a3i_login` | Iniciar sesión | `buscar_usuario`, `registrar_fallo`, `actualizar_intentos`, `actualizar_hash` |
-| `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos` |
+| `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `alertas_usuario`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Nada: solo `SELECT` en `variable` e `INSERT` en `lectura` |
-| `a3i_app` | Heredado del Sprint 1. La app ya no lo usa; solo las pruebas. Se eliminará en el Sprint 3. | Nada: `SELECT` y `UPDATE` de `intentos_fallidos`, `estado` y `hash_contrasena` en `usuario` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.
 
 ## Lecturas
+
+Cada lectura nueva pasa por el trigger de `db/011_alertas.sql`: crea un aviso si el valor está a menos del 10 % del ancho del rango de un límite y una alarma si se sale del rango o hay fuego (una sola alerta activa por variable). El reset trae las alertas del histórico, todas resueltas. Para ver alguna nueva: `python simulador.py --una-vez --fuera-de-rango`.
+
+Cuando una cuenta se bloquea, el trigger de `db/012_notificaciones.sql` avisa al jefe y al subjefe de Seguridad y del perfil de la cuenta (RF-006). `tech_bloqueado` ya trae sus avisos.
 
 El reset mete 30 días de histórico (`db/006_lecturas_historico.sql`): una lectura cada 15 min de cada variable, hasta la hora del reset. Hay dos fuegos (hace 12 y 4 días) y algunos valores fuera del rango normal.
 
@@ -62,6 +76,8 @@ python simulador.py --fuego           # el detector de llama marca fuego
 | `tech2` | `Tech2.Prueba` | Tech | Empleado | 1 | critico |
 | `subjefe_tech` | `Subjefe_tech.Prueba` | Tech | Subjefe de perfil | 2 | cientifico |
 | `jefe_tech` | `Jefe_tech.Prueba` | Tech | Jefe de perfil | 3 | critico |
+| `tech_bloqueado` | `Tech_bloqueado.Prueba` | Tech | Empleado (bloqueada) | 1 | general |
+| `tech_desactivado` | `Tech_desactivado.Prueba` | Tech | Empleado (desactivada) | 1 | general |
 
 ## Hash de un usuario nuevo
 

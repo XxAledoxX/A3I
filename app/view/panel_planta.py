@@ -30,16 +30,27 @@ COLUMNAS = 4
 
 
 def estado_lectura(lectura: dict | None) -> tuple[str, str]:
-    """Devuelve el estado de la etiqueta (ok, alarma, neutro) y su texto."""
+    """Devuelve el estado de la etiqueta (ok, aviso, alarma, neutro) y su texto.
+
+    El estado lo calcula la BD con la misma regla que las alertas. Sin esa
+    columna (las demos) solo se distingue dentro o fuera del rango.
+    """
     if lectura is None or lectura.get("valor") is None:
         return "neutro", "Sin datos"
     valor = lectura["valor"]
     if lectura["variable"] == "llama":
         return ("alarma", "Fuego detectado") if valor else ("ok", "Normal")
 
-    minimo, maximo = lectura.get("minimo_normal"), lectura.get("maximo_normal")
-    if (minimo is not None and valor < minimo) or (maximo is not None and valor > maximo):
+    estado = lectura.get("estado")
+    if estado is None:
+        minimo, maximo = lectura.get("minimo_normal"), lectura.get("maximo_normal")
+        fuera = ((minimo is not None and valor < minimo)
+                 or (maximo is not None and valor > maximo))
+        estado = "alarma" if fuera else "normal"
+    if estado == "alarma":
         return "alarma", "Fuera de rango"
+    if estado == "aviso":
+        return "aviso", "Cerca del límite"
     return "ok", "Normal"
 
 
