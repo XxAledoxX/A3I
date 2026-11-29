@@ -135,7 +135,8 @@ class PruebasAbusoSolicitudes(PruebaConTransaccion):
     @unittest.expectedFailure
     def test_no_se_aprueba_con_el_id_de_otro(self):
         # Riesgo conocido: el procedimiento se fía del id que le llega. seguridad1
-        # usa el id de subjefe_seg desde a3i_seguridad. Se arregla con la API
+        # usa el id de subjefe_seg desde a3i_seguridad. Queda documentado; se
+        # decide cómo resolverlo en el Sprint 4
         id_solicitud = self._crear()
         with self._como("seguridad1"), self.assertRaises(ErrorRegla):
             repositorio.aprobar_solicitud(self._id("subjefe_seg"), id_solicitud)

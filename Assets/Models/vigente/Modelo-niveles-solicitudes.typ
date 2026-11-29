@@ -1,6 +1,6 @@
 #set document(title: "Modelo de niveles y solicitudes", author: "A3I")
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2cm), numbering: "1/1", number-align: right)
-#set text(font: ("IBM Plex Sans", "DejaVu Sans"), size: 10.5pt, lang: "es")
+#set text(font: ("IBM Plex Sans", "DejaVu Sans"), size: 10pt, lang: "es")
 #set par(justify: false, leading: 0.65em)
 #show heading.where(level: 1): set text(size: 13pt, fill: rgb("#E2001A"))
 #show heading.where(level: 1): it => block(above: 1.4em, below: 0.7em, it)
@@ -54,7 +54,7 @@ La base de datos rechaza la solicitud si el tipo no le toca al perfil, si pide a
 
 = 3. Quién aprueba
 
-Con una aprobación basta y nadie aprueba su propia solicitud. Lo comprueba la función `puede_aprobar` (014) con la *regla N+1*: para un sector de nivel N hace falta alguien de ese sector con nivel N+1. Se aplica igual a los cuatro tipos, según el sector pedido o el del dispositivo.
+Con una aprobación basta y nadie aprueba su propia solicitud. Lo comprueba la función `puede_aprobar` (014) con la *regla N+1*: para un sector de nivel N hace falta un jefe o subjefe con nivel N+1, según la tabla. Se aplica igual a los cuatro tipos, según el sector pedido o el del dispositivo.
 
 #table(
   columns: (auto, 1fr),
@@ -102,7 +102,7 @@ Están en la tabla `parametro` (010), para cambiarlos sin tocar código.
 - *Cuentas y niveles.* Los tipos de alta, baja y modificación de cuentas y el cambio de nivel existen pero aún no se usan (RF-082 a RF-086, Sprint 4).
 - *Prioridad «crisis».* Aparece en las historias de usuario, pero depende del flujo de crisis (RF-081), que sigue abierto.
 - *Valores 480 y 60.* Falta confirmarlos.
-- *Identidad del usuario.* Los procedimientos se fían del id que reciben desde el usuario de BD del perfil, así que alguien de ese perfil podría pasar el id de un compañero. Lo documentan las pruebas de RF-079 y se resuelve con la API del segundo semestre.
+- *Identidad del usuario.* Los procedimientos se fían del id que reciben desde el usuario de BD del perfil, así que alguien de ese perfil podría pasar el id de un compañero. Lo documentan las pruebas de RF-079. Queda como riesgo conocido para el Sprint 4.
 
 = 7. Pruebas
 
@@ -112,5 +112,8 @@ Están en la tabla `parametro` (010), para cambiarlos sin tocar código.
   [`test_rf075_solicitudes.py`], [Crear, ver y cancelar],
   [`test_rf076_aprobaciones.py`], [Regla N+1 y decisiones],
   [`test_rf077_permisos.py`], [Fases, un solo uso, caducidad y tiempo agotado],
+  [`test_rf078_mis_solicitudes.py`], [Estado y fase en «Mis solicitudes»],
+  [`test_rf078_por_aprobar.py`], [Pantalla «Por aprobar»],
+  [`test_rf078_permisos.py`], [Pantalla «Mis permisos activos»],
   [`test_rf079_abuso_solicitudes.py`], [Intentos de saltarse las reglas],
 )
