@@ -5,6 +5,9 @@
 SET NAMES utf8mb4;
 USE a3i;
 
+-- a3i_app era el usuario único del Sprint 1. Se borra también en los equipos que ya lo tienen
+DROP USER IF EXISTS 'a3i_app'@'localhost', 'a3i_app'@'127.0.0.1';
+
 DELIMITER //
 
 -- Crea el usuario en localhost (socket) y en 127.0.0.1 (TCP)
@@ -59,15 +62,17 @@ BEGIN
     UPDATE usuario SET hash_contrasena = p_hash WHERE id_usuario = p_id_usuario;
 END //
 
--- Procedimientos de datos (regla de RF-025, Assets/Models/Reglas-acceso.pdf).
+-- Procedimientos de datos (regla de RF-025, Assets/Models/vigente/Reglas-acceso.pdf).
 -- Solo devuelven algo si el usuario está activo y el usuario de BD que llama
 -- es el de su perfil: un científico no puede pedir datos con a3i_tech.
 -- Desde DBeaver con root salen vacíos por eso
 
 CREATE PROCEDURE ultimas_lecturas(IN p_id_usuario INT)
 BEGIN
+    -- nivel_lectura está en 011_alertas.sql: normal, aviso o alarma (verde, ámbar o rojo)
     SELECT v.nombre AS variable, v.unidad, l.valor, l.fecha_hora,
-           v.minimo_normal, v.maximo_normal, s.nombre AS sector
+           v.minimo_normal, v.maximo_normal, s.nombre AS sector,
+           IFNULL(nivel_lectura(v.id_variable, l.valor), 'normal') AS estado
     FROM usuario u
     CROSS JOIN variable v
     JOIN dispositivo d ON d.id_dispositivo = v.id_sensor

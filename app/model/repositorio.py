@@ -14,8 +14,10 @@ en una tupla, y PyMySQL los escapa.
   cambiar, se eligen de una lista fija escrita en el código.
 - La app solo ejecuta procedimientos (CALL), con el usuario de BD del login
   o el del perfil (RF-013). Un procedimiento nuevo necesita su GRANT EXECUTE
-  en db/007_control_acceso.sql.
+  en su script de db/ (como los de 007_control_acceso.sql).
 """
+
+from datetime import datetime
 
 import pymysql
 from pymysql.cursors import DictCursor
@@ -33,11 +35,22 @@ class ErrorBaseDatos(Exception):
     pass
 
 
-def _conectar(usuario: str | None = None,
-              contrasena: str | None = None) -> pymysql.connections.Connection:
-    """Abre una conexión. Sin usuario, usa el de DB_USER del .env."""
-    if usuario is None:
-        usuario, contrasena = config.DB_USER, config.DB_PASSWORD
+class ErrorRegla(ErrorBaseDatos):
+    """La BD ha rechazado la operación por una regla; el mensaje es el de la BD."""
+
+
+# Error de MariaDB cuando un procedimiento hace SIGNAL
+ERROR_SIGNAL = 1644
+
+
+def _error(error: pymysql.Error, mensaje: str) -> ErrorBaseDatos:
+    """ErrorRegla con el mensaje de la BD si fue un SIGNAL; si no, ErrorBaseDatos."""
+    if error.args and error.args[0] == ERROR_SIGNAL:
+        return ErrorRegla(error.args[1])
+    return ErrorBaseDatos(mensaje)
+
+
+def _conectar(usuario: str, contrasena: str) -> pymysql.connections.Connection:
     try:
         return pymysql.connect(
             host=config.DB_HOST,
@@ -66,35 +79,35 @@ def _comprobar_parametros(parametros: tuple) -> None:
 
 
 def _consultar_uno(sql: str, parametros: tuple,
-                   credenciales: Credenciales | None = None) -> dict | None:
+                   credenciales: Credenciales) -> dict | None:
     _comprobar_parametros(parametros)
     try:
-        with _conectar(*(credenciales or ())) as conexion, conexion.cursor() as cursor:
+        with _conectar(*credenciales) as conexion, conexion.cursor() as cursor:
             cursor.execute(sql, parametros)
             return cursor.fetchone()
     except pymysql.Error as error:
-        raise ErrorBaseDatos("Error al consultar la base de datos") from error
+        raise _error(error, "Error al consultar la base de datos") from error
 
 
 def _consultar_todos(sql: str, parametros: tuple,
-                     credenciales: Credenciales | None = None) -> list[dict]:
+                     credenciales: Credenciales) -> list[dict]:
     _comprobar_parametros(parametros)
     try:
-        with _conectar(*(credenciales or ())) as conexion, conexion.cursor() as cursor:
+        with _conectar(*credenciales) as conexion, conexion.cursor() as cursor:
             cursor.execute(sql, parametros)
             return list(cursor.fetchall())
     except pymysql.Error as error:
-        raise ErrorBaseDatos("Error al consultar la base de datos") from error
+        raise _error(error, "Error al consultar la base de datos") from error
 
 
 def _ejecutar(sql: str, parametros: tuple,
-              credenciales: Credenciales | None = None) -> None:
+              credenciales: Credenciales) -> None:
     _comprobar_parametros(parametros)
     try:
-        with _conectar(*(credenciales or ())) as conexion, conexion.cursor() as cursor:
+        with _conectar(*credenciales) as conexion, conexion.cursor() as cursor:
             cursor.execute(sql, parametros)
     except pymysql.Error as error:
-        raise ErrorBaseDatos("Error al modificar la base de datos") from error
+        raise _error(error, "Error al modificar la base de datos") from error
 
 
 def _credenciales_login() -> Credenciales:
@@ -173,6 +186,127 @@ def datos_panel(id_usuario: int) -> tuple[list[dict], list[dict], list[dict]]:
         ultimas_lecturas(id_usuario),
         estado_actuadores(id_usuario),
         estado_equipos(id_usuario),
+    )
+
+
+def historico_lecturas(id_usuario: int, variable: str, desde: datetime,
+                       hasta: datetime,
+                       puntos: int = config.PUNTOS_HISTORICO) -> list[dict]:
+    """Lecturas de una variable entre dos fechas, agrupadas en tramos."""
+    return _consultar_todos(
+        "CALL historico_lecturas(%s, %s, %s, %s, %s)",
+        (id_usuario, variable, desde, hasta, puntos),
+        _credenciales_perfil(),
+    )
+
+
+
+def alertas_usuario(id_usuario: int,
+                    horas: int = config.HORAS_ALERTAS_RESUELTAS) -> list[dict]:
+    """Alertas activas que ve el usuario y las resueltas en las últimas horas."""
+    return _consultar_todos(
+        "CALL alertas_usuario(%s, %s)", (id_usuario, horas), _credenciales_perfil()
+    )
+
+# Avisos (RF-006), con el usuario de BD del perfil
+
+def mis_notificaciones(id_usuario: int) -> list[dict]:
+    """Avisos sin leer del usuario, el más reciente primero."""
+    return _consultar_todos(
+        "CALL mis_notificaciones(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def marcar_notificacion_leida(id_usuario: int, id_notificacion: int) -> None:
+    _ejecutar(
+        "CALL marcar_notificacion_leida(%s, %s)",
+        (id_usuario, id_notificacion),
+        _credenciales_perfil(),
+    )
+
+
+# Solicitudes, con el usuario de BD del perfil. Las reglas las comprueba la BD
+# y, si no se cumplen, llegan como ErrorRegla
+
+def crear_solicitud(id_usuario: int, tipo: str, prioridad: str, motivo: str,
+                    id_sector: int, duracion_min: int,
+                    id_dispositivo: int | None) -> int:
+    """Crea una solicitud pendiente y devuelve su id."""
+    fila = _consultar_uno(
+        "CALL crear_solicitud(%s, %s, %s, %s, %s, %s, %s)",
+        (id_usuario, tipo, prioridad, motivo, id_sector, duracion_min, id_dispositivo),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def mis_solicitudes(id_usuario: int) -> list[dict]:
+    """Solicitudes del usuario, la más nueva primero."""
+    return _consultar_todos(
+        "CALL mis_solicitudes(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def cancelar_solicitud(id_usuario: int, id_solicitud: int) -> None:
+    _ejecutar(
+        "CALL cancelar_solicitud(%s, %s)", (id_usuario, id_solicitud), _credenciales_perfil()
+    )
+
+
+def sectores(id_usuario: int) -> list[dict]:
+    return _consultar_todos("CALL sectores(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def dispositivos_sector(id_usuario: int, id_sector: int) -> list[dict]:
+    return _consultar_todos(
+        "CALL dispositivos_sector(%s, %s)", (id_usuario, id_sector), _credenciales_perfil()
+    )
+
+
+# Aprobaciones (RF-076), con el usuario de BD del perfil
+
+def por_aprobar(id_usuario: int) -> list[dict]:
+    """Solicitudes pendientes que el usuario puede aprobar o rechazar."""
+    return _consultar_todos("CALL por_aprobar(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def _decidir(id_usuario: int, id_solicitud: int, decision: str, comentario: str) -> None:
+    _ejecutar(
+        "CALL decidir_solicitud(%s, %s, %s, %s)",
+        (id_usuario, id_solicitud, decision, comentario),
+        _credenciales_perfil(),
+    )
+
+
+def aprobar_solicitud(id_usuario: int, id_solicitud: int, comentario: str = "") -> None:
+    _decidir(id_usuario, id_solicitud, "aceptada", comentario)
+
+
+def rechazar_solicitud(id_usuario: int, id_solicitud: int, comentario: str = "") -> None:
+    _decidir(id_usuario, id_solicitud, "rechazada", comentario)
+
+
+# Permisos de un solo uso (RF-077), con el usuario de BD del perfil
+
+def mis_permisos_activos(id_usuario: int) -> list[dict]:
+    """Permisos que se pueden empezar o que están en marcha, el que vence antes primero."""
+    return _consultar_todos(
+        "CALL mis_permisos_activos(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def iniciar_permiso(id_usuario: int, id_solicitud: int) -> None:
+    """Usa el permiso: solo se puede una vez y antes de que caduque."""
+    _ejecutar(
+        "CALL iniciar_permiso(%s, %s)", (id_usuario, id_solicitud), _credenciales_perfil()
+    )
+
+
+def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> None:
+    _ejecutar(
+        "CALL cerrar_permiso(%s, %s, %s)",
+        (id_usuario, id_solicitud, justificacion),
+        _credenciales_perfil(),
     )
 
 

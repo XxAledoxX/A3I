@@ -12,27 +12,35 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from app.view.panel_equipos import PanelEquipos
-from app.view.panel_planta import PanelPlanta
+from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
+from app.view.vista_alertas import VistaAlertas
+from app.view.vista_historico import VistaHistorico
+from app.view.vista_permisos import VistaPermisos
+from app.view.vista_por_aprobar import VistaPorAprobar
+from app.view.vista_solicitudes import VistaSolicitudes
 
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
 
 MENSAJE_SIN_CONEXION = "Sin conexión · Reintentando…"
+SECCION_ALERTAS = "Avisos y alarmas"
 
 # Secciones del menú de cada perfil (sacadas de los mockups)
 MENUS = {
     "cientificos": [
         ("Planta", ["Panel de planta", "Histórico", "Actuadores", "Avisos y alarmas"]),
-        ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
+        ("Gestión", ["Mis solicitudes", "Mis permisos activos", "Por aprobar", "Registro"]),
     ],
     "seguridad": [
-        ("Instalación", ["Cámaras", "Puertas y accesos", "Cronología", "Niveles"]),
-        ("Gestión", ["Mis solicitudes", "Por aprobar", "Registro"]),
+        ("Instalación", ["Cámaras", "Avisos y alarmas", "Puertas y accesos", "Cronología",
+                         "Niveles"]),
+        ("Gestión", ["Mis solicitudes", "Mis permisos activos", "Por aprobar", "Registro"]),
     ],
     "tech": [
         ("Equipos y cuentas", ["Dispositivos", "Configuración", "Cuentas"]),
@@ -65,6 +73,15 @@ ETIQUETAS_RANGO = {
 SOLO_JEFES = {"Niveles"}
 RANGOS_JEFE = {"jefe_perfil", "subjefe_perfil"}
 
+# Por aprobar solo lo ven quienes pueden aprobar algo (regla N+1, RF-076)
+SOLO_APROBADORES = {"Por aprobar"}
+RANGOS_APROBADOR = {"jefe_sector", "subjefe_sector", "jefe_perfil", "subjefe_perfil"}
+
+
+def ve_por_aprobar(rango: str) -> bool:
+    """True si el rango puede aprobar solicitudes."""
+    return rango in RANGOS_APROBADOR
+
 
 def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     """Devuelve los grupos del menú que puede ver el usuario."""
@@ -72,6 +89,8 @@ def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
     for grupo, opciones in MENUS[perfil]:
         if rango not in RANGOS_JEFE:
             opciones = [o for o in opciones if o not in SOLO_JEFES]
+        if not ve_por_aprobar(rango):
+            opciones = [o for o in opciones if o not in SOLO_APROBADORES]
         grupos.append((grupo, opciones))
     return grupos
 
@@ -83,6 +102,7 @@ class VentanaPrincipal(QMainWindow):
 
     def __init__(self, perfil: str, rango: str) -> None:
         super().__init__()
+        self.perfil = perfil
         self.setWindowTitle("A3I · Central nuclear")
         self.resize(1366, 768)
 
@@ -96,6 +116,11 @@ class VentanaPrincipal(QMainWindow):
         cuerpo.setSpacing(0)
         # El controlador le pasa las lecturas al panel del perfil
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
+        self.historico: VistaHistorico | None = None
+        self.solicitudes: VistaSolicitudes | None = None
+        self.por_aprobar: VistaPorAprobar | None = None
+        self.permisos: VistaPermisos | None = None
+        self.alertas: VistaAlertas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
         cuerpo.addWidget(self.paginas, 1)
@@ -117,6 +142,15 @@ class VentanaPrincipal(QMainWindow):
         layout.addSpacing(8)
         layout.addWidget(titulo)
         layout.addStretch()
+
+        # Aviso de alarma activa, se vea la pantalla que se vea (RNF-11)
+        self.aviso_alarma = QPushButton()
+        self.aviso_alarma.setProperty("tipo", "peligro")
+        self.aviso_alarma.setToolTip("Ver avisos y alarmas")
+        self.aviso_alarma.clicked.connect(self.ir_a_alertas)
+        self.aviso_alarma.hide()
+        layout.addWidget(self.aviso_alarma)
+        layout.addSpacing(12)
 
         # Aviso de pérdida de conexión, oculto mientras llegan datos
         self.aviso_conexion = QLabel(MENSAJE_SIN_CONEXION)
@@ -148,6 +182,17 @@ class VentanaPrincipal(QMainWindow):
     def mostrar_sin_conexion(self, visible: bool) -> None:
         """Muestra u oculta el aviso de «Sin conexión»."""
         self.aviso_conexion.setVisible(visible)
+
+    def mostrar_alarmas(self, variables: list[str]) -> None:
+        """Enseña las variables con alarma activa, u oculta el aviso si no hay."""
+        nombres = [ETIQUETAS_VARIABLE.get(v, v) for v in variables]
+        self.aviso_alarma.setText("Alarma: " + ", ".join(nombres))
+        self.aviso_alarma.setVisible(bool(variables))
+
+    def ir_a_alertas(self) -> None:
+        for boton in self.botones_menu.buttons():
+            if boton.text() == SECCION_ALERTAS:
+                boton.click()
 
     def mostrar_usuario(self, nombre: str, perfil: str, nivel: int, rango: str) -> None:
         """Rellena la cabecera con los datos del usuario."""
@@ -187,6 +232,29 @@ class VentanaPrincipal(QMainWindow):
         if titulo in PANELES:
             self.panel = PANELES[titulo](titulo)
             return self.panel
+        if titulo == "Histórico":
+            self.historico = VistaHistorico(titulo)
+            return self.historico
+        if titulo == "Mis solicitudes":
+            self.solicitudes = VistaSolicitudes(titulo, self.perfil)
+            return self.solicitudes
+        if titulo == "Mis permisos activos":
+            self.permisos = VistaPermisos(titulo)
+            return self.permisos
+        if titulo == "Solicitudes y permisos":
+            # Tech: las dos vistas en pestañas; cada una se recarga al mostrarse
+            self.solicitudes = VistaSolicitudes("Mis solicitudes", self.perfil)
+            self.permisos = VistaPermisos("Mis permisos activos")
+            pestanas = QTabWidget()
+            pestanas.addTab(self.solicitudes, "Mis solicitudes")
+            pestanas.addTab(self.permisos, "Mis permisos activos")
+            return pestanas
+        if titulo == "Por aprobar":
+            self.por_aprobar = VistaPorAprobar(titulo)
+            return self.por_aprobar
+        if titulo == SECCION_ALERTAS:
+            self.alertas = VistaAlertas(titulo)
+            return self.alertas
 
         # El resto de secciones, de momento, son páginas vacías
         pagina = QWidget()

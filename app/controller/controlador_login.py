@@ -6,7 +6,12 @@ from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QApplication
 
 from app import config
+from app.controller.controlador_alertas import ControladorAlertas
+from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_panel import ControladorPanel
+from app.controller.controlador_permisos import ControladorPermisos
+from app.controller.controlador_por_aprobar import ControladorPorAprobar
+from app.controller.controlador_solicitudes import ControladorSolicitudes
 from app.model import autenticacion, repositorio
 from app.model.repositorio import ErrorBaseDatos
 from app.model.usuario import Usuario
@@ -40,6 +45,11 @@ class ControladorLogin:
         self.ventana_login = VentanaLogin()
         self.ventana_principal: VentanaPrincipal | None = None
         self.controlador_panel: ControladorPanel | None = None
+        self.controlador_historico: ControladorHistorico | None = None
+        self.controlador_solicitudes: ControladorSolicitudes | None = None
+        self.controlador_por_aprobar: ControladorPorAprobar | None = None
+        self.controlador_permisos: ControladorPermisos | None = None
+        self.controlador_alertas: ControladorAlertas | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -77,6 +87,31 @@ class ControladorLogin:
         self.temporizador.start()
         QApplication.instance().installEventFilter(self.detector)
         self.iniciar_refresco(usuario)
+        if self.ventana_principal.historico is not None:
+            self.controlador_historico = ControladorHistorico(
+                self.ventana_principal.historico, usuario.id_usuario
+            )
+        if self.ventana_principal.solicitudes is not None:
+            self.controlador_solicitudes = ControladorSolicitudes(
+                self.ventana_principal.solicitudes, usuario.id_usuario
+            )
+        if self.ventana_principal.permisos is not None:
+            self.controlador_permisos = ControladorPermisos(
+                self.ventana_principal.permisos, usuario.id_usuario
+            )
+        if self.ventana_principal.por_aprobar is not None:
+            self.controlador_por_aprobar = ControladorPorAprobar(
+                self.ventana_principal.por_aprobar, usuario.id_usuario
+            )
+        if self.ventana_principal.alertas is not None:
+            self.controlador_alertas = ControladorAlertas(
+                self.ventana_principal.alertas, usuario.id_usuario
+            )
+            self._avisar_sin_conexion(self.controlador_alertas)
+            self.controlador_alertas.alarmas_activas.connect(
+                self.ventana_principal.mostrar_alarmas
+            )
+            self.controlador_alertas.iniciar()
 
     def iniciar_refresco(self, usuario: Usuario) -> None:
         """Pide los datos del panel cada pocos segundos (RF-017) con su usuario."""
@@ -86,28 +121,43 @@ class ControladorLogin:
         self.controlador_panel = ControladorPanel(
             ventana.panel, partial(repositorio.datos_panel, usuario.id_usuario)
         )
-        self.controlador_panel.error_conexion.connect(
-            partial(ventana.mostrar_sin_conexion, True)
-        )
-        self.controlador_panel.datos_recibidos.connect(
-            partial(ventana.mostrar_sin_conexion, False)
-        )
+        self._avisar_sin_conexion(self.controlador_panel)
         self.controlador_panel.iniciar()
 
-    def cerrar_sesion(self) -> None:
-        """Cierra la ventana principal y vuelve al login."""
+    def _avisar_sin_conexion(self, controlador: ControladorPanel) -> None:
+        """Enseña u oculta el aviso de «Sin conexión» de la cabecera (RF-018)."""
+        ventana = self.ventana_principal
+        controlador.error_conexion.connect(partial(ventana.mostrar_sin_conexion, True))
+        controlador.datos_recibidos.connect(partial(ventana.mostrar_sin_conexion, False))
+
+    def _terminar_sesion(self) -> None:
+        """Para el temporizador y el hilo del refresco y cierra la sesión."""
         self.temporizador.stop()
         QApplication.instance().removeEventFilter(self.detector)
         if self.controlador_panel is not None:
             self.controlador_panel.parar()
             self.controlador_panel = None
+        self.controlador_historico = None
+        self.controlador_solicitudes = None
+        self.controlador_por_aprobar = None
+        self.controlador_permisos = None
+        if self.controlador_alertas is not None:
+            self.controlador_alertas.parar()
+            self.controlador_alertas = None
         autenticacion.cerrar_sesion()
 
+    def cerrar_sesion(self) -> None:
+        """Cierra la ventana principal y vuelve al login."""
+        self._terminar_sesion()
         self.ventana_login.limpiar()
         self.ventana_login.show()
         self.ventana_principal.close()
         self.ventana_principal.deleteLater()
         self.ventana_principal = None
+
+    def salir(self) -> None:
+        """Al cerrar la app (también con la X): si el hilo sigue vivo, Qt aborta."""
+        self._terminar_sesion()
 
     def sesion_caducada(self) -> None:
         self.cerrar_sesion()
