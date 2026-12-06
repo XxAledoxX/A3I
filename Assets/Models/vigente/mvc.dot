@@ -1,0 +1,70 @@
+// Estructura MVC del Sprint 2 (RF-012)
+// Generar: dot -Tsvg mvc.dot -o mvc.svg
+digraph mvc {
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", fontsize=10, nodesep=0.3,
+           ranksep=0.5, pad=0.2, newrank=false];
+    node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.1,0.05"];
+    edge  [fontname="DejaVu Sans", fontsize=8, color="#555555", arrowsize=0.6, penwidth=1];
+
+    subgraph cluster_vista {
+        label=<<B><FONT COLOR="#d0021b">VISTA</FONT></B>  <FONT COLOR="#6b6b6b">view/ · PySide6</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        ventana_login [label=<<B>VentanaLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">ventana_login.py<BR/>señal login_pedido</FONT>>];
+        ventana_principal [label=<<B>VentanaPrincipal</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">ventana_principal.py<BR/>mostrar_usuario · mostrar_sin_conexion</FONT>>];
+        paneles [label=<<B>PanelPlanta · PanelSeguridad · PanelEquipos</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">panel_planta.py · panel_seguridad.py · panel_equipos.py</FONT>>];
+        estilos [label=<<B>estilos</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">a3i.qss · aplicar_estilos</FONT>>, style="rounded,dashed"];
+    }
+
+    subgraph cluster_controlador {
+        label=<<B><FONT COLOR="#d0021b">CONTROLADOR</FONT></B>  <FONT COLOR="#6b6b6b">controller/</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        controlador_login [label=<<B>ControladorLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador_login.py<BR/>iniciar_sesion · abrir_ventana_principal<BR/>iniciar_refresco</FONT>>];
+        controlador_panel [label=<<B>ControladorPanel</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador_panel.py<BR/>QTimer · refrescar · pedir_datos</FONT>>];
+        trabajador [label=<<B>Trabajador</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">en un QThread aparte<BR/>datos_listos · fallo</FONT>>, fillcolor="#f6f1ec"];
+    }
+    main [label=<<B>main.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">arranca la app</FONT>>, fillcolor="#f6f1ec"];
+
+    subgraph cluster_modelo {
+        label=<<B><FONT COLOR="#d0021b">MODELO</FONT></B>  <FONT COLOR="#6b6b6b">model/ · sin Qt</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">autenticar · Argon2id</FONT>>];
+        validacion [label=<<B>validacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">login_valido</FONT>>];
+        usuario [label=<<B>«dataclass» Usuario</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">usuario.py · sin el hash</FONT>>];
+        repositorio [label=<<B>repositorio</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">único módulo con SQL · la app solo usa CALL<BR/>buscar_por_login · registrar_fallo<BR/>conectar_perfil · datos_panel</FONT>>, color="#d0021b", penwidth=1.6];
+    }
+    config [label=<<B>config.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">.env · SEGUNDOS_REFRESCO = 5</FONT>>, fillcolor="#f6f1ec"];
+    bd [shape=cylinder, style=filled, fillcolor="#f6f1ec", label=<<B>MariaDB</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">procedimientos · TLS</FONT>>];
+
+    // Arranque
+    main -> controlador_login [style=dashed, arrowhead=none, constraint=false];
+
+    // Login (rojo)
+    edge [color="#d0021b", fontcolor="#d0021b"];
+    ventana_login -> controlador_login [label="1 login_pedido\n→ iniciar_sesion"];
+    controlador_login -> autenticacion [label="2 autenticar()"];
+    autenticacion -> validacion [label="3 login_valido()"];
+    autenticacion -> repositorio [label="4 buscar_por_login · registrar_fallo\nconectar_perfil"];
+    repositorio -> bd [label="5 CALL"];
+    autenticacion -> usuario [label="6 crea Usuario"];
+    controlador_login -> ventana_principal [label="7 abrir_ventana_principal\nmostrar_usuario(valores sueltos)", constraint=false];
+
+    // Refresco del panel (azul)
+    edge [color="#1f5fa8", fontcolor="#1f5fa8"];
+    controlador_login -> controlador_panel [label="R1 iniciar_refresco"];
+    controlador_panel -> trabajador [label="R2 pedir_datos"];
+    trabajador -> repositorio [label="R3 datos_panel()"];
+    ventana_principal -> controlador_panel [style=invis];
+    paneles -> controlador_panel [style=invis];
+    estilos -> main [style=invis];
+    trabajador -> config [style=invis];
+    trabajador -> controlador_panel [label="R4 datos_listos / fallo", constraint=false];
+    controlador_panel -> paneles [label="R5 mostrar_lecturas…", constraint=false];
+    controlador_panel -> ventana_principal [label="R5 mostrar_sin_conexion", constraint=false, style=dashed];
+
+    // Configuración
+    edge [color="#888888", fontcolor="#888888", style=dotted, arrowhead=none, label=""];
+    config -> repositorio [constraint=false];
+
+
+}
