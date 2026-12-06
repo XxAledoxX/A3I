@@ -15,16 +15,22 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QLabel
 
+from app.controller.controlador_permisos import ControladorPermisos
+from app.controller.controlador_solicitudes import ControladorSolicitudes
 from app.model import repositorio
-from app.view.vista_solicitudes import VistaSolicitudes, estado_mostrado
+from app.view.vista_permisos import VistaPermisos
+from app.view.vista_solicitudes import ETIQUETA_AGOTADO, VistaSolicitudes, estado_mostrado
 from tests.bd import PruebaConTransaccion, hay_bd
 
 app = QApplication.instance() or QApplication([])
 
 # Lo deja db/015_permisos.sql: aprobado hace dos horas y sin empezar
 MOTIVO_CADUCADO = "Permiso de prueba sin empezar"
+# Lo deja db/015_permisos.sql: en ejecución desde hace más de su duración
+MOTIVO_AGOTADO = "Permiso de prueba con el tiempo agotado"
 
 
 @unittest.skipUnless(hay_bd(), "MariaDB no disponible")
@@ -76,6 +82,41 @@ class PruebasBD(PruebaConTransaccion):
         self.assertEqual(fases, ["autorizada", "ejecucion", "cierre"])
         self.assertEqual(self._fila(id_solicitud)["estado"], "aceptada")
 
+    def test_tiempo_agotado(self):
+        filas = self._mias()
+        agotados = [f["tiempo_agotado"] for f in filas if f["motivo"] == MOTIVO_AGOTADO]
+        resto = [f["tiempo_agotado"] for f in filas if f["motivo"] != MOTIVO_AGOTADO]
+        self.assertEqual(agotados, [1])
+        self.assertTrue(resto)
+        self.assertEqual(set(resto), {0})
+
+    def _borrar(self, vista) -> None:
+        vista.deleteLater()
+        QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+    def test_mis_solicitudes_ensena_tiempo_agotado(self):
+        vista = VistaSolicitudes("Mis solicitudes", "seguridad")
+        self.addCleanup(self._borrar, vista)
+        self.controlador = ControladorSolicitudes(vista, self._id("seguridad1"))
+        with self._como("seguridad1"):
+            vista.abierta.emit()
+        # La tabla sigue el orden de mis_solicitudes
+        i = [f["motivo"] for f in self._mias()].index(MOTIVO_AGOTADO)
+        estado = vista.tabla.cellWidget(i, 4).findChild(QLabel)
+        self.assertEqual((estado.text(), estado.property("estado")),
+                         (ETIQUETA_AGOTADO, "aviso"))
+
+    def test_mis_permisos_activos_ensena_tiempo_agotado(self):
+        vista = VistaPermisos("Mis permisos activos")
+        self.addCleanup(self._borrar, vista)
+        self.controlador = ControladorPermisos(vista, self._id("seguridad1"))
+        with self._como("seguridad1"):
+            vista.abierta.emit()
+            filas = repositorio.mis_permisos_activos(self._id("seguridad1"))
+        i = [f["tiempo_agotado"] for f in filas].index(1)
+        fase = vista.tabla.cellWidget(i, 3).findChild(QLabel)
+        self.assertEqual((fase.text(), fase.property("estado")), (ETIQUETA_AGOTADO, "aviso"))
+
 
 class PruebasEstadoMostrado(unittest.TestCase):
     def test_casos(self):
@@ -87,6 +128,8 @@ class PruebasEstadoMostrado(unittest.TestCase):
             (("rechazada", None), ("alarma", "Rechazada")),
             (("cancelada", None), ("neutro", "Cancelada")),
             (("caducada", None), ("neutro", "Caducada")),
+            (("aceptada", "ejecucion", 1), ("aviso", "Tiempo agotado")),
+            (("aceptada", "ejecucion", 0), ("ok", "En ejecución")),
         ]
         for entrada, esperado in casos:
             with self.subTest(entrada=entrada):
