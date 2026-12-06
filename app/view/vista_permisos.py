@@ -17,7 +17,9 @@ from PySide6.QtWidgets import (
 
 from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import ETIQUETAS_SECTOR, poner_estado
-from app.view.vista_solicitudes import COLORES_FASE, ETIQUETAS_FASE, ETIQUETAS_TIPO, _celda
+from app.view.vista_solicitudes import (
+    COLORES_FASE, ETIQUETA_AGOTADO, ETIQUETAS_FASE, ETIQUETAS_TIPO, _celda,
+)
 
 COLUMNAS = ["Tipo", "Sector", "Dispositivo", "Fase", "Inicio", "Fecha límite", ""]
 
@@ -113,8 +115,11 @@ class VistaPermisos(QWidget):
                 self.tabla.setItem(i, j, _celda(texto))
 
             fase = QLabel()
-            poner_estado(fase, COLORES_FASE.get(fila["fase"], "neutro"),
-                         ETIQUETAS_FASE.get(fila["fase"], fila["fase"]))
+            if fila.get("tiempo_agotado"):
+                poner_estado(fase, "aviso", ETIQUETA_AGOTADO)
+            else:
+                poner_estado(fase, COLORES_FASE.get(fila["fase"], "neutro"),
+                             ETIQUETAS_FASE.get(fila["fase"], fila["fase"]))
             self.tabla.setCellWidget(i, 3, self._centrado(fase))
             self.tabla.setItem(i, 4, _celda(_fecha(fila["fecha_inicio"])))
             self.tabla.setItem(i, 5, _celda(_fecha(fila["fecha_limite"])))
