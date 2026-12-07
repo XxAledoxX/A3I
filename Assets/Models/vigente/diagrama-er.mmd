@@ -33,6 +33,11 @@ erDiagram
         tinyint consigna
         tinyint posicion
         enum movimiento
+        tinyint velocidad
+        tinyint max_normal
+        tinyint max_restringida
+        datetime fecha_consigna
+        int id_usuario_consigna FK
     }
     VARIABLE {
         int id_variable PK
@@ -112,6 +117,7 @@ erDiagram
     DISPOSITIVO }o--|| SECTOR : pertenece
     DISPOSITIVO ||--o| SENSOR : "es un"
     DISPOSITIVO ||--o| ACTUADOR : "es un"
+    USUARIO |o--o{ ACTUADOR : ordena
     SENSOR ||--o{ VARIABLE : mide
     VARIABLE ||--o{ LECTURA : tiene
 

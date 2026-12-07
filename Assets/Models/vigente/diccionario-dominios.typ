@@ -2,7 +2,7 @@
 // Generar: typst compile diccionario-dominios.typ Diccionario-dominios.pdf
 #import "plantilla-modelos.typ": *
 
-#show: documento.with(cabecera: "Proyecto de Ingeniería I · RF-001 · RF-006 · RF-025 · RF-038 · RF-074 · RF-075 · RF-076 · RF-077 · RF-078", titulo: "Diccionario de dominios")
+#show: documento.with(cabecera: "Proyecto de Ingeniería I · RF-001 · RF-006 · RF-025 · RF-038 · RF-046 · RF-074 · RF-075 · RF-076 · RF-077 · RF-078", titulo: "Diccionario de dominios")
 
 Valores permitidos para los datos del usuario, del sector, de los dispositivos, de las alertas, de las solicitudes y de las notificaciones. El *valor interno* es el que se guarda en la base de datos y se usa en el código; la *etiqueta* es lo que se muestra en pantalla. La traducción la hacen las vistas de `app/view/`: `VentanaPrincipal` (`ETIQUETAS_PERFIL` y `ETIQUETAS_RANGO`) y cada vista con las suyas, como `vista_solicitudes.py` (`ETIQUETAS_TIPO`, `ETIQUETAS_ESTADO` y `ETIQUETAS_FASE`).
 
@@ -84,11 +84,41 @@ Obligatorio: todo usuario pertenece a un sector. Indica sobre qué dispositivos 
   ("inmovil", "Inmóvil", "Ha llegado a la consigna. Valor por defecto."),
   ("en_movimiento", "En movimiento", "Se está moviendo hacia la consigna."),
 )
-#nota[Obligatorio, `DEFAULT 'inmovil'`.]
+#nota[Obligatorio, `DEFAULT 'inmovil'`. Mientras está `en_movimiento` no acepta otra consigna.]
 
-== 11. Consigna y posición del actuador
+== 11. Consigna, posición, velocidad y bandas del actuador
 #origen("actuador.consigna, actuador.posicion (TINYINT UNSIGNED)", false)
-Porcentaje de 0 a 100 (`CHECK (consigna <= 100 AND posicion <= 100)`), `DEFAULT 0`. La consigna es el valor pedido y la posición, el valor actual. La barrera solo usa 0 (cerrada) o 100 (abierta).
+Porcentaje de 0 a 100 (`CHECK (consigna <= 100 AND posicion <= 100)`), `DEFAULT 0`. La consigna es el valor pedido y la posición, el valor actual. Qué es la posición en cada actuador:
+#tabla(
+  columnas: (1fr, 2.6fr),
+  cabeceras: ("Actuador", "Posición y movimiento"),
+  ("turbina", [Potencia en %. `en_movimiento` mientras sube o baja hacia la consigna.]),
+  ("bomba_agua", [Caudal en % del máximo. `en_movimiento` mientras cambia el caudal.]),
+  ("humidificador", [Potencia en %. `en_movimiento` mientras cambia la potencia.]),
+  ("barrera", [Solo 0 (cerrada) o 100 (abierta). `en_movimiento` mientras abre o cierra.]),
+  ("camara", [No usa la posición. Siempre `inmovil`.]),
+)
+
+// Sin partir: la línea BD va con su lista
+#block(breakable: false)[
+#origen("actuador.velocidad, actuador.max_normal, actuador.max_restringida (TINYINT UNSIGNED)", false)
+- `velocidad`: puntos de posición por segundo. De 1 a 100 (`ck_actuador_velocidad`), `DEFAULT 25`.
+- `max_normal` y `max_restringida`: bandas de la consigna. Hasta `max_normal`, normal; hasta `max_restringida`, restringida; por encima, prohibida. Las dos NULL si el actuador no tiene bandas (barrera y cámara). Si tiene, `max_normal <= max_restringida <= 100` (`ck_actuador_bandas`).
+]
+
+#tabla(
+  columnas: (1fr, 0.8fr, 0.8fr, 0.8fr),
+  cabeceras: ("Actuador", "max_normal", "max_restringida", "velocidad"),
+  ("turbina", "70", "90", "2"),
+  ("bomba_agua", "80", "95", "5"),
+  ("humidificador", "60", "85", "10"),
+  ("barrera", "NULL", "NULL", "25"),
+  ("camara", "NULL", "NULL", "25"),
+)
+#nota[Los valores se cargan en `db/017`. Diseño en `Diseno-actuadores.pdf`.]
+
+#origen("actuador.fecha_consigna (DATETIME), actuador.id_usuario_consigna (INT, FK)", false)
+Cuándo se fijó la última consigna y quién la fijó. NULL hasta la primera orden. `id_usuario_consigna` apunta a `usuario` (`fk_actuador_usuario`).
 
 == 12. Intervalo de lectura del sensor
 #origen("sensor.intervalo_segundos (SMALLINT UNSIGNED)", false)
@@ -192,8 +222,10 @@ Como mucho un objetivo por solicitud (`uq_objetivo_solicitud`). Es un dispositiv
   ("duracion_max_min", "480", [Duración máxima de un permiso, en minutos. Lo usa `db/013`.]),
   ("plazo_inicio_min", "60", [Minutos para iniciar un permiso aprobado. Lo usan `db/014` y `db/015`.]),
   ("porcentaje_aviso", "10", [Margen del aviso, en % del ancho del rango. Lo usa `db/011`.]),
+  ("espera_consigna_s", "20", [Segundos mínimos entre dos órdenes al mismo actuador (RF-057).]),
+  ("paso_simulador_s", "5", [Segundos entre dos pasos del simulador al mover los actuadores.]),
 )
-#nota[Se crean en `db/010`. Si falta uno, el procedimiento que lo usa da error.]
+#nota[Se crean en `db/010`; `espera_consigna_s` y `paso_simulador_s`, en `db/017`. Si falta uno, el procedimiento que lo usa da error.]
 
 == 25. Notificación (RF-006)
 #origen("notificacion.tipo (ENUM), notificacion.leida (BOOLEAN)", false)

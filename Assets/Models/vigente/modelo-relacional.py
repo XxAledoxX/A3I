@@ -45,7 +45,14 @@ TABLAS = {
             ("", "consigna", "TINYINT UNSIGNED, NOT NULL, DEFAULT 0"),
             ("", "posicion", "TINYINT UNSIGNED, NOT NULL, DEFAULT 0"),
             ("", "movimiento", "ENUM('inmovil', 'en_movimiento'),<BR ALIGN='LEFT'/>NOT NULL, DEFAULT 'inmovil'"),
+            ("", "velocidad", "TINYINT UNSIGNED, NOT NULL, DEFAULT 25"),
+            ("", "max_normal", "TINYINT UNSIGNED, NULL"),
+            ("", "max_restringida", "TINYINT UNSIGNED, NULL"),
+            ("", "fecha_consigna", "DATETIME, NULL"),
+            ("FK", "id_usuario_consigna", "INT, NULL → usuario(id_usuario)"),
             ("CHECK", "", "consigna &lt;= 100 AND posicion &lt;= 100"),
+            ("CHECK", "", "(max_normal IS NULL AND max_restringida IS NULL) OR<BR ALIGN='LEFT'/>(max_normal IS NOT NULL AND max_restringida IS NOT NULL AND<BR ALIGN='LEFT'/>max_normal &lt;= max_restringida AND max_restringida &lt;= 100)"),
+            ("CHECK", "", "velocidad BETWEEN 1 AND 100"),
         ],
         "variable": [
             ("PK", "id_variable", "INT, AUTO_INCREMENT"),
@@ -142,6 +149,7 @@ RELACIONES = [
     ("dispositivo", "id_sector", "sector", "id_sector"),
     ("sensor", "id_dispositivo", "dispositivo", "id_dispositivo"),
     ("actuador", "id_dispositivo", "dispositivo", "id_dispositivo"),
+    ("actuador", "id_usuario_consigna", "usuario", "id_usuario"),
     ("variable", "id_sensor", "sensor", "id_dispositivo"),
     ("lectura", "id_variable", "variable", "id_variable"),
     ("solicitud", "id_solicitante", "usuario", "id_usuario"),
@@ -170,6 +178,7 @@ OPCIONALES = {
     ("solicitud", "id_ejecutor"), ("solicitud", "id_alerta"),
     ("objetivo_solicitud", "id_dispositivo"), ("objetivo_solicitud", "id_usuario"),
     ("alerta", "id_encargado"), ("alerta", "id_asignador"), ("alerta", "id_revisor"),
+    ("actuador", "id_usuario_consigna"),
 }
 
 # Referencias sin FK: (tabla, columna, tabla destino, columna PK)
