@@ -95,9 +95,11 @@ BEGIN
     ORDER BY v.id_variable;
 END //
 
+-- consigna, velocidad y bandas son columnas que añade el 017
 CREATE PROCEDURE estado_actuadores(IN p_id_usuario INT)
 BEGIN
-    SELECT d.nombre, s.nombre AS sector, a.posicion, a.movimiento, d.estado
+    SELECT d.nombre, s.nombre AS sector, a.posicion, a.movimiento, d.estado,
+           a.consigna, a.velocidad, a.max_normal, a.max_restringida
     FROM usuario u
     CROSS JOIN actuador a
     JOIN dispositivo d ON d.id_dispositivo = a.id_dispositivo
