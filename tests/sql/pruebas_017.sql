@@ -1,6 +1,6 @@
 -- Pruebas de las restricciones de db/017_actuadores.sql
 -- Lanzar con: sudo mariadb --force < tests/sql/pruebas_017.sql
--- Las 5 modificaciones marcadas con "FALLA" tienen que dar error. ROLLBACK al final.
+-- Las 7 modificaciones marcadas con "FALLA" tienen que dar error. ROLLBACK al final.
 
 USE a3i;
 START TRANSACTION;
@@ -30,6 +30,14 @@ UPDATE actuador SET max_normal = 70, max_restringida = 101 WHERE id_dispositivo 
 
 -- 5. FALLA (ck_actuador_velocidad): velocidad 0
 UPDATE actuador SET velocidad = 0 WHERE id_dispositivo = @camara;
+
+-- 6. FALLA (ck_actuador_velocidad): velocidad 101
+UPDATE actuador SET velocidad = 101 WHERE id_dispositivo = @camara;
+
+-- 7. FALLA (fk_actuador_usuario): consigna de un usuario que no existe
+UPDATE actuador
+SET id_usuario_consigna = (SELECT MAX(id_usuario) + 1 FROM usuario)
+WHERE id_dispositivo = @camara;
 
 ROLLBACK;
 
