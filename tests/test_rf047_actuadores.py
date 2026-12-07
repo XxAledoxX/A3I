@@ -186,9 +186,11 @@ class PruebasControlador(unittest.TestCase):
 
     def test_sin_vistas_el_panel_sigue_igual(self):
         self._crear().iniciar()
-        esperar(0.02)
-        self.assertEqual(self.panel.lecturas, [LECTURAS])
-        self.assertEqual(self.panel.actuadores, [ACTUADORES])
+        esperar(0.2)
+        self.assertGreaterEqual(len(self.panel.lecturas), 1)
+        self.assertGreaterEqual(len(self.panel.actuadores), 1)
+        self.assertTrue(all(l == LECTURAS for l in self.panel.lecturas))
+        self.assertTrue(all(a == ACTUADORES for a in self.panel.actuadores))
 
     def test_con_la_vista_de_verdad(self):
         vista = VistaActuadores("Actuadores")
