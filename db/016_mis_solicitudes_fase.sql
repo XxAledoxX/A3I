@@ -1,6 +1,7 @@
 -- Mis solicitudes con la caducidad al día: un permiso sin empezar que ya pasó
 -- su fecha_caducidad sale como caducado aunque nadie haya llamado a
 -- caducar_permisos (015). Solo se muestra; no se cambia la tabla
+-- También avisa con tiempo_agotado de los permisos en ejecución que ya pasaron su duración
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -19,7 +20,9 @@ BEGIN
            se.nombre AS sector, d.nombre AS dispositivo, s.motivo, s.duracion_min,
            s.fecha_creacion, s.fecha_resolucion, s.fecha_caducidad,
            (SELECT COUNT(*) FROM aprobacion a
-            WHERE a.id_solicitud = s.id_solicitud AND a.decision = 'aceptada') AS aprobaciones
+            WHERE a.id_solicitud = s.id_solicitud AND a.decision = 'aceptada') AS aprobaciones,
+           s.estado = 'aceptada' AND s.fase = 'ejecucion'
+               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario
     JOIN sector se ON se.id_sector = s.id_sector
