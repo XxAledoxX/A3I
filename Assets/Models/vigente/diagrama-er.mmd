@@ -1,0 +1,141 @@
+erDiagram
+    SECTOR {
+        int id_sector PK
+        varchar nombre
+        tinyint nivel
+        enum perfil
+    }
+    USUARIO {
+        int id_usuario PK
+        varchar nombre
+        varchar login
+        varchar hash_contrasena
+        tinyint intentos_fallidos
+        enum estado
+        enum rango
+        tinyint nivel
+        enum perfil
+        int id_sector FK
+    }
+    DISPOSITIVO {
+        int id_dispositivo PK
+        varchar nombre
+        enum estado
+        boolean visible_todos
+        int id_sector FK
+    }
+    SENSOR {
+        int id_dispositivo PK, FK
+        smallint intervalo_segundos
+    }
+    ACTUADOR {
+        int id_dispositivo PK, FK
+        tinyint consigna
+        tinyint posicion
+        enum movimiento
+        tinyint velocidad
+        tinyint max_normal
+        tinyint max_restringida
+        datetime fecha_consigna
+        int id_usuario_consigna FK
+    }
+    VARIABLE {
+        int id_variable PK
+        varchar nombre
+        varchar unidad
+        decimal minimo_normal
+        decimal maximo_normal
+        int id_sensor FK
+    }
+    LECTURA {
+        bigint id_lectura PK
+        int id_variable FK
+        decimal valor
+        datetime fecha_hora
+    }
+    SOLICITUD {
+        int id_solicitud PK
+        enum tipo
+        enum prioridad
+        enum estado
+        enum fase
+        varchar motivo
+        int id_solicitante FK
+        int id_ejecutor FK
+        int id_sector FK
+        int id_alerta FK
+        smallint duracion_min
+        datetime fecha_creacion
+        datetime fecha_resolucion
+        datetime fecha_caducidad
+        datetime fecha_inicio
+        datetime fecha_cierre
+        text justificacion_cierre
+    }
+    OBJETIVO_SOLICITUD {
+        int id_objetivo PK
+        int id_solicitud FK
+        int id_dispositivo FK "uno de los dos"
+        int id_usuario FK "uno de los dos"
+        datetime fecha_uso
+    }
+    ALTA_USUARIO {
+        int id_solicitud PK, FK
+        varchar nombre
+        varchar login
+        enum perfil
+        enum rango
+        tinyint nivel
+        varchar hash_contrasena "temporal"
+        int id_usuario_creado FK
+    }
+    ALERTA {
+        int id_alerta PK
+        int id_variable FK
+        enum tipo
+        enum estado
+        bigint id_lectura "sin FK"
+        bigint id_lectura_alarma "sin FK"
+        int id_encargado FK
+        int id_asignador FK
+        datetime fecha_asignacion
+        datetime fecha_terminada
+        varchar motivo_devolucion
+        int id_revisor FK
+        datetime fecha_resolucion
+    }
+    NOTIFICACION {
+        int id_notificacion PK
+        int id_destinatario FK
+        enum tipo
+        int id_usuario_afectado FK
+        datetime fecha
+        boolean leida
+    }
+
+    USUARIO }o--|| SECTOR : pertenece
+    DISPOSITIVO }o--|| SECTOR : pertenece
+    DISPOSITIVO ||--o| SENSOR : "es un"
+    DISPOSITIVO ||--o| ACTUADOR : "es un"
+    USUARIO |o--o{ ACTUADOR : ordena
+    SENSOR ||--o{ VARIABLE : mide
+    VARIABLE ||--o{ LECTURA : tiene
+
+    USUARIO ||--o{ SOLICITUD : hace
+    USUARIO }o--o{ SOLICITUD : aprueba
+    USUARIO |o--o{ SOLICITUD : ejecuta
+    SECTOR ||--o{ SOLICITUD : afecta
+    SOLICITUD ||--o| OBJETIVO_SOLICITUD : incluye
+    DISPOSITIVO |o--o{ OBJETIVO_SOLICITUD : "apunta a"
+    USUARIO |o--o{ OBJETIVO_SOLICITUD : "apunta a"
+    SOLICITUD ||--o| ALTA_USUARIO : "es un (Sprint 4)"
+
+    LECTURA ||--o| ALERTA : crea
+    LECTURA |o--o| ALERTA : "sube a alarma"
+    USUARIO |o--o{ ALERTA : "se encarga"
+    USUARIO |o--o{ ALERTA : asigna
+    USUARIO |o--o{ ALERTA : revisa
+    ALERTA |o--o{ SOLICITUD : origina
+
+    USUARIO ||--o{ NOTIFICACION : recibe
+    USUARIO ||--o{ NOTIFICACION : provoca
