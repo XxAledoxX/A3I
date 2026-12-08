@@ -184,7 +184,9 @@ class PruebasControlador(unittest.TestCase):
     def setUp(self):
         self.vista = mock.Mock()
         self.refrescar = mock.Mock()
-        self.controlador = ControladorActuadores(self.vista, 7, self.refrescar)
+        self.controlador = ControladorActuadores(self.vista, 7, self.refrescar,
+                                                 login="cientifico1",
+                                                 cuenta_bloqueada=mock.Mock())
 
     def test_le_pasa_el_paso_del_simulador(self):
         self.vista.poner_paso_simulador.assert_called_once_with(config.SEGUNDOS_SIMULADOR)
@@ -204,7 +206,8 @@ class PruebasControlador(unittest.TestCase):
 
     @mock.patch.object(repositorio, "fijar_consigna")
     def test_sin_refresco_no_falla(self, _):
-        ControladorActuadores(mock.Mock(), 7).enviar("turbina", 60)
+        ControladorActuadores(mock.Mock(), 7, login="cientifico1",
+                              cuenta_bloqueada=mock.Mock()).enviar("turbina", 60)
 
 
 if __name__ == "__main__":
