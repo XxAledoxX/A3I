@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.view.dialogo_contrasena import pedir_contrasena
 from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import ETIQUETAS_SECTOR
 from app.view.vista_solicitudes import ETIQUETAS_TIPO, PRIORIDADES, _celda
@@ -30,12 +31,12 @@ ETIQUETA_COMENTARIO = "Comentario (opcional):"
 
 
 class VistaPorAprobar(QWidget):
-    """Emite abierta, actualizar_pedido, aprobacion_pedida(id, comentario) y
+    """Emite abierta, actualizar_pedido, aprobacion_pedida(id, comentario, contraseña) y
     rechazo_pedido(id, comentario). El controlador le pasa los datos con mostrar_*."""
 
     abierta = Signal()
     actualizar_pedido = Signal()
-    aprobacion_pedida = Signal(int, str)
+    aprobacion_pedida = Signal(int, str, str)
     rechazo_pedido = Signal(int, str)
 
     def __init__(self, titulo: str) -> None:
@@ -135,14 +136,22 @@ class VistaPorAprobar(QWidget):
         return caja
 
     def pedir_decision(self, id_solicitud: int, solicitante: str, aprobar: bool) -> None:
-        """Pregunta con un comentario opcional; si se cancela, no hace nada."""
+        """Pregunta con un comentario opcional; si se cancela, no hace nada.
+        Aprobar pide además la contraseña (RF-059)."""
         verbo = "Aprobar" if aprobar else "Rechazar"
-        comentario = self.pedir_comentario(f"{verbo} solicitud",
-                                           f"¿{verbo} la solicitud de {solicitante}?")
-        if comentario is None:
+        titulo, pregunta = f"{verbo} solicitud", f"¿{verbo} la solicitud de {solicitante}?"
+        if aprobar:
+            datos = self.pedir_aprobacion(titulo, pregunta)
+            if datos is not None:
+                self.aprobacion_pedida.emit(id_solicitud, *datos)
             return
-        senal = self.aprobacion_pedida if aprobar else self.rechazo_pedido
-        senal.emit(id_solicitud, comentario)
+        comentario = self.pedir_comentario(titulo, pregunta)
+        if comentario is not None:
+            self.rechazo_pedido.emit(id_solicitud, comentario)
+
+    def pedir_aprobacion(self, titulo: str, pregunta: str) -> tuple[str, str] | None:
+        """(comentario, contraseña), o None si se cancela."""
+        return pedir_contrasena(self, titulo, pregunta, ETIQUETA_COMENTARIO)
 
     def pedir_comentario(self, titulo: str, pregunta: str) -> str | None:
         """Devuelve el comentario (puede ser vacío) o None si se cancela."""
