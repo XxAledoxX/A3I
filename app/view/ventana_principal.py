@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from app.view.panel_equipos import PanelEquipos
 from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
+from app.view.vista_actuadores import VistaActuadores
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
 from app.view.vista_permisos import VistaPermisos
@@ -117,6 +118,7 @@ class VentanaPrincipal(QMainWindow):
         # El controlador le pasa las lecturas al panel del perfil
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         self.historico: VistaHistorico | None = None
+        self.actuadores: VistaActuadores | None = None
         self.solicitudes: VistaSolicitudes | None = None
         self.por_aprobar: VistaPorAprobar | None = None
         self.permisos: VistaPermisos | None = None
@@ -235,6 +237,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo == "Histórico":
             self.historico = VistaHistorico(titulo)
             return self.historico
+        if titulo == "Actuadores":
+            self.actuadores = VistaActuadores(titulo)
+            return self.actuadores
         if titulo == "Mis solicitudes":
             self.solicitudes = VistaSolicitudes(titulo, self.perfil)
             return self.solicitudes

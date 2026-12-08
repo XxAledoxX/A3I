@@ -118,8 +118,10 @@ class ControladorLogin:
         ventana = self.ventana_principal
         if ventana.panel is None:
             return
+        vistas_actuadores = [ventana.actuadores] if ventana.actuadores is not None else []
         self.controlador_panel = ControladorPanel(
-            ventana.panel, partial(repositorio.datos_panel, usuario.id_usuario)
+            ventana.panel, partial(repositorio.datos_panel, usuario.id_usuario),
+            vistas_actuadores,
         )
         self._avisar_sin_conexion(self.controlador_panel)
         self.controlador_panel.iniciar()
