@@ -95,11 +95,14 @@ BEGIN
     ORDER BY v.id_variable;
 END //
 
--- consigna, velocidad y bandas son columnas que añade el 017
+-- velocidad, bandas y fecha_consigna las añade el 017; espera_restante_s sale de espera_consigna_s (RF-057)
 CREATE PROCEDURE estado_actuadores(IN p_id_usuario INT)
 BEGIN
     SELECT d.nombre, s.nombre AS sector, a.posicion, a.movimiento, d.estado,
-           a.consigna, a.velocidad, a.max_normal, a.max_restringida
+           a.consigna, a.velocidad, a.max_normal, a.max_restringida, a.fecha_consigna,
+           IF(a.fecha_consigna IS NULL, 0,
+              GREATEST(0, (SELECT valor FROM parametro WHERE nombre = 'espera_consigna_s')
+                          - TIMESTAMPDIFF(SECOND, a.fecha_consigna, NOW()))) AS espera_restante_s
     FROM usuario u
     CROSS JOIN actuador a
     JOIN dispositivo d ON d.id_dispositivo = a.id_dispositivo
