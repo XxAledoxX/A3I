@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QApplication
 
 from app import config
+from app.controller.controlador_actuadores import ControladorActuadores
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_panel import ControladorPanel
@@ -50,6 +51,7 @@ class ControladorLogin:
         self.controlador_por_aprobar: ControladorPorAprobar | None = None
         self.controlador_permisos: ControladorPermisos | None = None
         self.controlador_alertas: ControladorAlertas | None = None
+        self.controlador_actuadores: ControladorActuadores | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -99,6 +101,10 @@ class ControladorLogin:
             self.controlador_permisos = ControladorPermisos(
                 self.ventana_principal.permisos, usuario.id_usuario
             )
+        if self.ventana_principal.actuadores is not None:
+            self.controlador_actuadores = ControladorActuadores(
+                self.ventana_principal.actuadores, usuario.id_usuario
+            )
         if self.ventana_principal.por_aprobar is not None:
             self.controlador_por_aprobar = ControladorPorAprobar(
                 self.ventana_principal.por_aprobar, usuario.id_usuario
@@ -143,6 +149,7 @@ class ControladorLogin:
         self.controlador_solicitudes = None
         self.controlador_por_aprobar = None
         self.controlador_permisos = None
+        self.controlador_actuadores = None
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
             self.controlador_alertas = None

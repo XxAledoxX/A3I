@@ -302,6 +302,14 @@ def iniciar_permiso(id_usuario: int, id_solicitud: int) -> None:
     )
 
 
+def fijar_consigna(id_usuario: int, dispositivo: str, consigna: int) -> None:
+    """Pone la consigna de un actuador; la BD comprueba si se puede."""
+    _ejecutar(
+        "CALL fijar_consigna(%s, %s, %s)", (id_usuario, dispositivo, consigna),
+        _credenciales_perfil(),
+    )
+
+
 def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> None:
     _ejecutar(
         "CALL cerrar_permiso(%s, %s, %s)",

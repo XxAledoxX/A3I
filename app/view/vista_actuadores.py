@@ -1,13 +1,31 @@
-"""Actuadores de Científicos: consigna, posición y estado, solo lectura."""
+"""Actuadores de Científicos: posición, consigna y estado, y envío de consignas."""
 
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
+from app.view.estilos import PALETA
+from app.view.indicador_actuador import IndicadorActuador
 from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import poner_estado
 from app.view.panel_seguridad import TarjetaActuador
 
 MENSAJE_VACIA = "No tienes actuadores a tu cargo."
 COLUMNAS_REJILLA = 3
+TEXTO_SIN_ENVIAR = "Sin enviar"
+# Para la pregunta de confirmación
+NOMBRES_EN_FRASE = {
+    "turbina": "la turbina",
+    "bomba_agua": "la bomba de agua",
+    "humidificador": "el humidificador",
+}
 
 # Los dos con "neutro": moverse no es un aviso
 MOVIMIENTOS = {
@@ -17,37 +35,105 @@ MOVIMIENTOS = {
 
 
 class TarjetaActuadorPlanta(TarjetaActuador):
-    """Añade la posición, la consigna y el movimiento a la tarjeta de Seguridad."""
+    """Tarjeta de Seguridad con el indicador y lo necesario para enviar la consigna.
+    La consigna elegida es la de la rueda; la guardada, la que llega de la BD."""
+
+    envio_pedido = Signal(str, int)
 
     def __init__(self, nombre: str) -> None:
         super().__init__(ETIQUETAS_DISPOSITIVO.get(nombre, nombre))
+        self.clave = nombre
+        self.guardada: int | None = None
+
+        self.indicador = IndicadorActuador()
+        self.indicador.consigna_elegida.connect(self._mostrar_elegida)
+
+        texto_posicion = QLabel("Posición")
+        texto_posicion.setProperty("tipo", "etiqueta")
         self.posicion = QLabel("—")
         self.posicion.setProperty("tipo", "valor")
+        columna_posicion = QVBoxLayout()
+        columna_posicion.setSpacing(0)
+        columna_posicion.addWidget(texto_posicion)
+        columna_posicion.addWidget(self.posicion)
+        # Del color de la flecha de la consigna
+        triangulo = QLabel("▲")
+        triangulo.setStyleSheet(f"color: {PALETA['turquesa']};")
         self.consigna = QLabel()
-        self.consigna.setProperty("tipo", "nota")
-        self.movimiento = QLabel()
-        fila_movimiento = QHBoxLayout()
-        fila_movimiento.addWidget(self.movimiento)
-        fila_movimiento.addStretch()
+        self.consigna.setProperty("tipo", "etiqueta")
+        fila_valores = QHBoxLayout()
+        fila_valores.addLayout(columna_posicion)
+        fila_valores.addStretch()
+        fila_valores.addWidget(triangulo, 0, Qt.AlignBottom)
+        fila_valores.addWidget(self.consigna, 0, Qt.AlignBottom)
 
-        self.layout_tarjeta.insertWidget(1, self.posicion)
-        self.layout_tarjeta.insertWidget(2, self.consigna)
-        self.layout_tarjeta.insertLayout(3, fila_movimiento)
+        self.menos = QPushButton("−")
+        self.mas = QPushButton("+")
+        for boton, paso in ((self.menos, -1), (self.mas, 1)):
+            boton.setProperty("tipo", "secundario")
+            boton.clicked.connect(lambda _=False, paso=paso: self._mover(paso))
+        self.movimiento = QLabel()
+        self.sin_enviar = QLabel()
+        poner_estado(self.sin_enviar, "aviso", TEXTO_SIN_ENVIAR)
+        self.sin_enviar.hide()
+        self.enviar = QPushButton("Enviar")
+        self.enviar.setProperty("tipo", "primario")
+        self.enviar.clicked.connect(self._pedir_envio)
+        fila_envio = QHBoxLayout()
+        fila_envio.addWidget(self.menos)
+        fila_envio.addWidget(self.mas)
+        fila_envio.addWidget(self.movimiento)
+        fila_envio.addWidget(self.sin_enviar)
+        fila_envio.addStretch()
+        fila_envio.addWidget(self.enviar)
+
+        self.layout_tarjeta.insertWidget(1, self.indicador)
+        self.layout_tarjeta.insertLayout(2, fila_valores)
+        self.layout_tarjeta.insertLayout(3, fila_envio)
         self.layout_tarjeta.addStretch()
+        self._mostrar_elegida(self.elegida())
+
+    def elegida(self) -> int:
+        return self.indicador.consigna
+
+    def hay_cambio(self) -> bool:
+        return self.guardada is not None and self.elegida() != self.guardada
 
     def actualizar(self, actuador: dict | None) -> None:
+        """La elegida sigue a la guardada salvo que haya un cambio sin enviar."""
         super().actualizar(actuador)
         if actuador is None:
             return
         self.posicion.setText(f"{actuador['posicion']} %")
-        self.consigna.setText(f"Consigna {actuador['consigna']} %")
+        self.indicador.poner_posicion(actuador["posicion"])
+        if not self.hay_cambio():
+            self.indicador.poner_consigna(actuador["consigna"])
+        self.guardada = actuador["consigna"]
         movimiento = actuador["movimiento"]
         poner_estado(self.movimiento, *MOVIMIENTOS.get(movimiento, ("neutro", movimiento)))
+        self._mostrar_elegida(self.elegida())
+
+    def consigna_enviada(self, valor: int) -> None:
+        self.guardada = valor
+        self._mostrar_elegida(self.elegida())
+
+    def _mover(self, paso: int) -> None:
+        self.indicador.rueda.setValue(self.elegida() + paso)
+
+    def _mostrar_elegida(self, valor: int) -> None:
+        self.consigna.setText(f"Consigna {valor} %")
+        self.sin_enviar.setVisible(self.hay_cambio())
+
+    def _pedir_envio(self) -> None:
+        if self.hay_cambio():
+            self.envio_pedido.emit(self.clave, self.elegida())
 
 
 class VistaActuadores(QWidget):
     """Una tarjeta por actuador. El controlador del panel le pasa los datos con
-    mostrar_actuadores en cada refresco."""
+    mostrar_actuadores en cada refresco; el de actuadores envía las consignas."""
+
+    consigna_pedida = Signal(str, int)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
@@ -58,6 +144,12 @@ class VistaActuadores(QWidget):
         etiqueta = QLabel(titulo)
         etiqueta.setProperty("tipo", "titulo")
         layout.addWidget(etiqueta)
+
+        self.mensaje = QLabel()
+        self.mensaje.setProperty("tipo", "error")
+        self.mensaje.setWordWrap(True)
+        self.mensaje.hide()
+        layout.addWidget(self.mensaje)
 
         self.vacia = QLabel(MENSAJE_VACIA)
         self.vacia.setProperty("tipo", "nota")
@@ -82,6 +174,9 @@ class VistaActuadores(QWidget):
             tarjeta = self.tarjetas.get(nombre)
             if tarjeta is None:
                 tarjeta = TarjetaActuadorPlanta(nombre)
+                tarjeta.envio_pedido.connect(self.pedir_envio)
+                # Al elegir otra consigna el error anterior ya no viene a cuento
+                tarjeta.indicador.consigna_elegida.connect(self.mensaje.hide)
                 fila, columna = divmod(len(self.tarjetas), COLUMNAS_REJILLA)
                 self.rejilla.addWidget(tarjeta, fila, columna)
                 self.tarjetas[nombre] = tarjeta
@@ -90,6 +185,25 @@ class VistaActuadores(QWidget):
         for nombre, tarjeta in self.tarjetas.items():
             if nombre not in nombres:
                 tarjeta.hide()
+
+    def pedir_envio(self, nombre: str, valor: int) -> None:
+        en_frase = NOMBRES_EN_FRASE.get(nombre, nombre)
+        if self.confirmar(f"¿Poner {en_frase} al {valor} %?"):
+            self.consigna_pedida.emit(nombre, valor)
+
+    def confirmar(self, pregunta: str) -> bool:
+        respuesta = QMessageBox.question(self, "Enviar consigna", pregunta)
+        return respuesta == QMessageBox.Yes
+
+    def mostrar_error(self, texto: str) -> None:
+        self.mensaje.setText(texto)
+        self.mensaje.show()
+
+    def consigna_enviada(self, nombre: str, valor: int) -> None:
+        self.mensaje.hide()
+        tarjeta = self.tarjetas.get(nombre)
+        if tarjeta is not None:
+            tarjeta.consigna_enviada(valor)
 
 
 if __name__ == "__main__":
