@@ -104,5 +104,102 @@ class PruebasTablaAcceso(_ConUsuarios):
                 self.assertEqual(nombres, {n for n, r in fila.items() if r == SI})
 
 
+# Bandas de db/017_actuadores.sql
+QUIEN_MANEJA = {"turbina": "jefe_cien", "bomba_agua": "cientifico1",
+                "humidificador": "cientifico1"}
+MENSAJE_PROHIBIDA = "Consigna en banda prohibida"
+MENSAJE_RESTRINGIDA = "La banda restringida necesita una solicitud autorizada"
+MENSAJE_AUTORIDAD = "No tienes autoridad para decidir esta solicitud"
+# Valor de plazo_inicio_min en db/010_solicitudes.sql
+PLAZO_INICIO_MIN = 60
+DURACION_MIN = 30
+
+
+@unittest.skipUnless(hay_bd(), "MariaDB no disponible")
+class PruebasLimites(_ConUsuarios):
+
+    def test_cero_se_acepta(self):
+        for nombre, login in QUIEN_MANEJA.items():
+            with self.subTest(actuador=nombre):
+                self.assertEqual(self._resultado(login, nombre, 0), SI)
+
+    def test_cien_es_prohibida(self):
+        for nombre, login in QUIEN_MANEJA.items():
+            with self.subTest(actuador=nombre):
+                self.assertEqual(self._resultado(login, nombre, 100), MENSAJE_PROHIBIDA)
+
+
+@unittest.skipUnless(hay_bd(), "MariaDB no disponible")
+class PruebasEsperaPorActuador(_ConUsuarios):
+
+    def test_otro_actuador_no_espera(self):
+        self._fijar("cientifico1", "bomba_agua", 0)
+        self._pasar(1)
+        self.assertEqual(self._resultado("cientifico1", "humidificador", 0), SI)
+
+    def test_otro_usuario_con_el_mismo_actuador_espera(self):
+        self._fijar("cientifico1", "bomba_agua", 0)
+        self._pasar(5)
+        self.assertEqual(self._resultado("jefe_cien", "bomba_agua", 0),
+                         f"Espera {ESPERA_S - 5} s antes de dar otra orden")
+        self._pasar(ESPERA_S - 5)
+        self.assertEqual(self._resultado("jefe_cien", "bomba_agua", 0), SI)
+
+
+@unittest.skipUnless(hay_bd(), "MariaDB no disponible")
+class PruebasPermisos(_ConUsuarios):
+
+    def setUp(self):
+        super().setUp()
+        with self._como("jefe_cien"):
+            self.bomba = next(f["id_dispositivo"] for f in
+                              repositorio.actuadores_restringibles(self._id("jefe_cien"))
+                              if f["nombre"] == "bomba_agua")
+
+    def _pedir(self) -> int:
+        with self._como("cientifico1"):
+            return repositorio.crear_accion_restringida(
+                self._id("cientifico1"), self.bomba, 90, "normal", "Prueba", DURACION_MIN)
+
+    def _aprobar(self, login: str, id_solicitud: int) -> None:
+        with self._como(login):
+            repositorio.aprobar_solicitud(self._id(login), id_solicitud)
+
+    def _error(self, funcion, login: str, *argumentos) -> str:
+        with self._como(login), self.assertRaises(ErrorRegla) as error:
+            funcion(self._id(login), *argumentos)
+        return str(error.exception)
+
+    def test_no_pueden_aprobarla(self):
+        id_solicitud = self._pedir()
+        for login in ("jefesector_cien", "cientifico2", "jefe_seg"):
+            with self.subTest(login=login):
+                with self._como(login):
+                    pendientes = [f["id_solicitud"] for f in
+                                  repositorio.por_aprobar(self._id(login))]
+                self.assertNotIn(id_solicitud, pendientes)
+                self.assertEqual(self._error(repositorio.aprobar_solicitud, login,
+                                             id_solicitud), MENSAJE_AUTORIDAD)
+        # Sigue pendiente: la puede aprobar quien sí tiene autoridad
+        self._aprobar("jefe_cien", id_solicitud)
+
+    def test_con_el_permiso_cerrado(self):
+        id_solicitud = self._pedir()
+        self._aprobar("jefe_cien", id_solicitud)
+        with self._como("cientifico1"):
+            repositorio.iniciar_permiso(self._id("cientifico1"), id_solicitud)
+            repositorio.cerrar_permiso(self._id("cientifico1"), id_solicitud, "Ya no hace falta")
+        self.assertEqual(self._resultado("cientifico1", "bomba_agua", 90), MENSAJE_RESTRINGIDA)
+
+    def test_aprobado_que_caduca_sin_iniciarse(self):
+        id_solicitud = self._pedir()
+        self._aprobar("jefe_cien", id_solicitud)
+        # Caduca cuando NOW() pasa de fecha_caducidad: en el segundo exacto aún se puede iniciar
+        self._pasar(PLAZO_INICIO_MIN * 60 + 1)
+        self.assertEqual(self._error(repositorio.iniciar_permiso, "cientifico1", id_solicitud),
+                         "El permiso ha caducado")
+        self.assertEqual(self._resultado("cientifico1", "bomba_agua", 90), MENSAJE_RESTRINGIDA)
+
+
 if __name__ == "__main__":
     unittest.main()
