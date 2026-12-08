@@ -23,6 +23,8 @@ MARCA_LARGA = 9
 # Recorrido de QDial sin dar la vuelta: el 0 a 240° y el 100 a -60°
 ANGULO_RUEDA_MIN = 240
 ANGULO_RUEDA_MAX = -60
+# Lo que tarda el dibujo en llegar a un dato real distinto del dibujado (RF-056)
+DURACION_DESLIZ = 0.6
 
 COLOR_FONDO = PALETA["borde"]
 COLOR_RECORRIDO = PALETA["verde_texto"]
@@ -37,11 +39,11 @@ COLOR_RUEDA = PALETA["fondo"]
 COLOR_BORDE_RUEDA = PALETA["borde"]
 
 
-def limitar(valor: int) -> int:
+def limitar(valor: float) -> float:
     return max(0, min(100, valor))
 
 
-def tramos(posicion: int, consigna: int) -> tuple[int, int, int]:
+def tramos(posicion: float, consigna: float) -> tuple[float, float, float]:
     """Recorrido de 0 al menor de los dos y pendiente del menor al mayor, suba o baje."""
     desde, hasta = sorted((limitar(posicion), limitar(consigna)))
     return desde, desde, hasta
@@ -58,9 +60,29 @@ def banda(valor: int, max_normal: int | None, max_restringida: int | None) -> st
     return "normal"
 
 
-def angulo(valor: int) -> float:
+def angulo(valor: float) -> float:
     """Grados como los cuenta Qt: 0 a la izquierda (180°) y 100 a la derecha (0°)."""
     return 180 - 1.8 * limitar(valor)
+
+
+def posicion_prevista(real: float, consigna: float, velocidad: float, en_movimiento: bool,
+                      segundos: float, paso_s: float) -> float:
+    """Dónde estará entre dos datos reales: hacia la consigna a su velocidad, sin pasarla
+    y como mucho un paso del simulador por delante del dato real."""
+    if not en_movimiento or velocidad <= 0:
+        return real
+    avance = velocidad * min(max(segundos, 0.0), paso_s)
+    if consigna >= real:
+        return min(real + avance, consigna)
+    return max(real - avance, consigna)
+
+
+def deslizar(desde: float, hasta: float, segundos: float,
+             duracion: float = DURACION_DESLIZ) -> float:
+    """De desde a hasta en duracion segundos; pasado ese tiempo, hasta."""
+    if segundos >= duracion:
+        return hasta
+    return desde + (hasta - desde) * max(segundos, 0.0) / duracion
 
 
 def punto(centro: QPointF, radio: float, grados: float) -> QPointF:
@@ -129,7 +151,8 @@ class IndicadorActuador(QWidget):
         layout.addLayout(fila)
         self.setMinimumWidth(2 * (RADIO + GROSOR + MARGEN))
 
-    def poner_posicion(self, valor: int) -> None:
+    def poner_posicion(self, valor: float) -> None:
+        """La posición dibujada; puede ir por delante del dato real (RF-056)."""
         self.posicion = limitar(valor)
         self.update()
 
@@ -186,7 +209,7 @@ class IndicadorActuador(QWidget):
             pintor.drawText(QRectF(x - 20, alto, 40, ALTO_MARCAS), Qt.AlignCenter, str(valor))
         pintor.end()
 
-    def _flecha(self, pintor: QPainter, centro: QPointF, valor: int,
+    def _flecha(self, pintor: QPainter, centro: QPointF, valor: float,
                 radio_punta: float, radio_base: float, color: str) -> None:
         """Triángulo con la punta en radio_punta y la base en radio_base."""
         grados = angulo(valor)
