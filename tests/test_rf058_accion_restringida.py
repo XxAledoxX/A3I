@@ -316,7 +316,7 @@ class PruebasTarjeta(unittest.TestCase):
 
     def test_con_permiso_vale_el_movimiento(self):
         tarjeta = self._tarjeta(dict(actuador(), consigna=60, movimiento="en_movimiento"), 90)
-        self.assertEqual(tarjeta.aviso.text(), "En movimiento")
+        self.assertEqual(tarjeta.aviso.text(), "Espera a que pare")
         self._enviar(tarjeta)
         self.assertEqual(self.vista.mensaje.text(), MENSAJE_MOVIMIENTO)
         self.assertEqual(self.pedidas, [])

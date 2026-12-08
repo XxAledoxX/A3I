@@ -68,7 +68,7 @@ def aviso(banda: str, hay_cambio: bool, en_movimiento: bool = False,
     if banda == "restringida":
         return "aviso", "Restringida"
     if en_movimiento and hay_cambio:
-        return "neutro", "En movimiento"
+        return "neutro", "Espera a que pare"
     if espera_s > 0:
         return "neutro", f"Espera {espera_s} s"
     if hay_cambio:
