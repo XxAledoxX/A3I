@@ -295,6 +295,8 @@ class VistaActuadores(QWidget):
     mostrar_actuadores en cada refresco; el de actuadores envía las consignas."""
 
     consigna_pedida = Signal(str, int)
+    # nombre, valor y contraseña: la orden que usa un permiso (RF-059)
+    consigna_restringida_pedida = Signal(str, int, str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()

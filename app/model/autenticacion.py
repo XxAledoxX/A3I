@@ -1,5 +1,7 @@
 """Login de usuarios."""
 
+from enum import Enum, auto
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
@@ -77,3 +79,33 @@ def _registrar_fallo(login: str) -> None:
     # Se llama en todos los fallos para que tarden lo mismo.
     # Si el usuario no existe o no está activo, no cambia nada
     repositorio.registrar_fallo(login, config.MAX_INTENTOS_FALLIDOS)
+
+
+class Reautenticacion(Enum):
+    """Resultado de volver a pedir la contraseña en una acción crítica (RF-059)."""
+
+    CORRECTA = auto()
+    INCORRECTA = auto()
+    BLOQUEADA = auto()
+
+
+def comprobar_contrasena(login: str, contrasena: str) -> Reautenticacion:
+    """Comprueba la contraseña del usuario de la sesión; los fallos cuentan como en el login."""
+    fila = repositorio.buscar_por_login(login)
+    if fila is None:
+        # La cuenta ya no existe: la sesión no puede seguir
+        return Reautenticacion.BLOQUEADA
+
+    correcta = _verificar_contrasena(fila["hash_contrasena"], contrasena)
+    if fila["estado"] != "activo":
+        return Reautenticacion.BLOQUEADA
+    if correcta:
+        if fila["intentos_fallidos"]:
+            repositorio.actualizar_intentos(fila["id_usuario"], 0)
+        return Reautenticacion.CORRECTA
+
+    _registrar_fallo(login)
+    fila = repositorio.buscar_por_login(login)
+    if fila is None or fila["estado"] != "activo":
+        return Reautenticacion.BLOQUEADA
+    return Reautenticacion.INCORRECTA
