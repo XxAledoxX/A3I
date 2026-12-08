@@ -31,6 +31,7 @@ BEGIN
                WHEN s.tipo = 'accion_restringida' THEN
                    u.perfil = 'cientificos'
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
+                   AND se.nivel <= u.nivel
                ELSE FALSE
            END
     INTO v_puede

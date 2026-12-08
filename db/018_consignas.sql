@@ -6,17 +6,27 @@ USE a3i;
 
 DELIMITER //
 
+-- Regla de acceso a un actuador: la usan fijar_consigna y las acciones restringidas (019)
+CREATE FUNCTION puede_manejar(p_id_usuario INT, p_id_dispositivo INT) RETURNS BOOLEAN
+READS SQL DATA
+BEGIN
+    RETURN EXISTS (
+        SELECT 1
+        FROM usuario u
+        JOIN dispositivo d ON d.id_dispositivo = p_id_dispositivo
+        JOIN sector s ON s.id_sector = d.id_sector
+        WHERE u.id_usuario = p_id_usuario
+          AND u.perfil = s.perfil
+          AND (u.id_sector = s.id_sector
+               OR (u.rango IN ('jefe_perfil', 'subjefe_perfil') AND s.nivel <= u.nivel))
+          AND u.nivel >= s.nivel);
+END //
+
 CREATE PROCEDURE fijar_consigna(IN p_id_usuario INT, IN p_dispositivo VARCHAR(50),
                                 IN p_consigna INT)
 BEGIN
     DECLARE v_perfil VARCHAR(20);
-    DECLARE v_sector INT;
-    DECLARE v_rango VARCHAR(20);
-    DECLARE v_nivel INT;
     DECLARE v_id INT;
-    DECLARE v_perfil_sector VARCHAR(20);
-    DECLARE v_id_sector INT;
-    DECLARE v_nivel_sector INT;
     DECLARE v_max_normal TINYINT UNSIGNED;
     DECLARE v_max_restringida TINYINT UNSIGNED;
     DECLARE v_posicion TINYINT UNSIGNED;
@@ -26,8 +36,7 @@ BEGIN
     DECLARE v_restante INT;
     DECLARE v_mensaje VARCHAR(128);
 
-    SELECT u.perfil, u.id_sector, u.rango, u.nivel
-      INTO v_perfil, v_sector, v_rango, v_nivel
+    SELECT u.perfil INTO v_perfil
     FROM usuario u
     WHERE u.id_usuario = p_id_usuario
       AND u.estado = 'activo'
@@ -36,22 +45,17 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No autorizado';
     END IF;
 
-    SELECT a.id_dispositivo, s.perfil, s.id_sector, s.nivel, a.max_normal,
-           a.max_restringida, a.posicion, a.movimiento, a.fecha_consigna
-      INTO v_id, v_perfil_sector, v_id_sector, v_nivel_sector, v_max_normal,
-           v_max_restringida, v_posicion, v_movimiento, v_fecha_consigna
+    SELECT a.id_dispositivo, a.max_normal, a.max_restringida, a.posicion, a.movimiento,
+           a.fecha_consigna
+      INTO v_id, v_max_normal, v_max_restringida, v_posicion, v_movimiento, v_fecha_consigna
     FROM actuador a
     JOIN dispositivo d ON d.id_dispositivo = a.id_dispositivo
-    JOIN sector s ON s.id_sector = d.id_sector
     WHERE d.nombre = p_dispositivo;
     IF v_id IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Actuador no válido';
     END IF;
 
-    IF v_perfil <> v_perfil_sector
-       OR NOT (v_sector = v_id_sector
-               OR (v_rango IN ('jefe_perfil', 'subjefe_perfil') AND v_nivel_sector <= v_nivel))
-       OR v_nivel < v_nivel_sector THEN
+    IF NOT puede_manejar(p_id_usuario, v_id) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No puedes manejar este actuador';
     END IF;
 
