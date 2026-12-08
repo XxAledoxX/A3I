@@ -1,6 +1,6 @@
 """Actuadores de Científicos: posición, consigna y estado, y envío de consignas."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -22,6 +22,9 @@ COLUMNAS_REJILLA = 3
 MENSAJE_RESTRINGIDA = "La banda restringida necesita una solicitud autorizada"
 MENSAJE_PROHIBIDA = "Consigna en banda prohibida"
 MENSAJES_BANDA = {"restringida": MENSAJE_RESTRINGIDA, "prohibida": MENSAJE_PROHIBIDA}
+# Iguales a los de fijar_consigna en db/018
+MENSAJE_MOVIMIENTO = "El actuador todavía se está moviendo"
+MENSAJE_ESPERA = "Espera {} s antes de dar otra orden"
 # Para la pregunta de confirmación
 NOMBRES_EN_FRASE = {
     "turbina": "la turbina",
@@ -36,12 +39,17 @@ MOVIMIENTOS = {
 }
 
 
-def aviso(banda: str, hay_cambio: bool) -> tuple[str, str] | None:
-    """Un solo aviso por tarjeta: la banda manda sobre el cambio sin enviar."""
+def aviso(banda: str, hay_cambio: bool, en_movimiento: bool = False,
+          espera_s: int = 0) -> tuple[str, str] | None:
+    """Un solo aviso por tarjeta: banda, luego movimiento o espera, luego cambio sin enviar."""
     if banda == "prohibida":
         return "alarma", "Prohibida"
     if banda == "restringida":
         return "aviso", "Restringida"
+    if en_movimiento:
+        return "neutro", "En movimiento"
+    if espera_s > 0:
+        return "neutro", f"Espera {espera_s} s"
     if hay_cambio:
         return "aviso", "Sin enviar"
     return None
@@ -58,6 +66,8 @@ class TarjetaActuadorPlanta(TarjetaActuador):
         super().__init__(ETIQUETAS_DISPOSITIVO.get(nombre, nombre))
         self.clave = nombre
         self.guardada: int | None = None
+        self.en_movimiento = False
+        self.espera_s = 0
 
         self.indicador = IndicadorActuador()
         self.indicador.consigna_elegida.connect(self._mostrar_elegida)
@@ -127,6 +137,9 @@ class TarjetaActuadorPlanta(TarjetaActuador):
             self.indicador.poner_consigna(actuador["consigna"])
         self.guardada = actuador["consigna"]
         movimiento = actuador["movimiento"]
+        self.en_movimiento = movimiento == "en_movimiento"
+        # La BD manda: corrige la cuenta atrás de la vista en cada refresco
+        self.espera_s = actuador.get("espera_restante_s", 0)
         poner_estado(self.movimiento, *MOVIMIENTOS.get(movimiento, ("neutro", movimiento)))
         self._mostrar_elegida(self.elegida())
 
@@ -134,19 +147,29 @@ class TarjetaActuadorPlanta(TarjetaActuador):
         self.guardada = valor
         self._mostrar_elegida(self.elegida())
 
+    def restar_segundo(self) -> None:
+        self.espera_s = max(0, self.espera_s - 1)
+        self._mostrar_elegida(self.elegida())
+
     def _mover(self, paso: int) -> None:
         self.indicador.rueda.setValue(self.elegida() + paso)
 
     def _mostrar_elegida(self, valor: int) -> None:
         self.consigna.setText(f"Consigna {valor} %")
-        estado = aviso(self.indicador.banda_consigna(), self.hay_cambio())
+        estado = aviso(self.indicador.banda_consigna(), self.hay_cambio(),
+                       self.en_movimiento, self.espera_s)
         if estado is not None:
             poner_estado(self.aviso, *estado)
         self.aviso.setVisible(estado is not None)
 
     def _pedir_envio(self) -> None:
-        """Fuera de la banda normal no llega a la BD (la restringida con permiso, en RF-058)."""
+        """Explica por qué no envía; fuera de la banda normal no llega a la BD (la
+        restringida con permiso, en RF-058)."""
         mensaje = MENSAJES_BANDA.get(self.indicador.banda_consigna())
+        if mensaje is None and self.en_movimiento:
+            mensaje = MENSAJE_MOVIMIENTO
+        elif mensaje is None and self.espera_s > 0:
+            mensaje = MENSAJE_ESPERA.format(self.espera_s)
         if mensaje is not None:
             self.envio_rechazado.emit(mensaje)
         elif self.hay_cambio():
@@ -188,6 +211,11 @@ class VistaActuadores(QWidget):
         # Por nombre del actuador; se crean la primera vez que llegan
         self.tarjetas: dict[str, TarjetaActuadorPlanta] = {}
 
+        # Una sola cuenta atrás para todas las tarjetas
+        self.temporizador = QTimer(self)
+        self.temporizador.setInterval(1000)
+        self.temporizador.timeout.connect(self._contar)
+
     def mostrar_actuadores(self, actuadores: list[dict]) -> None:
         """Actualiza las tarjetas sin crearlas de nuevo; oculta las que ya no llegan."""
         self.vacia.setVisible(not actuadores)
@@ -210,6 +238,20 @@ class VistaActuadores(QWidget):
         for nombre, tarjeta in self.tarjetas.items():
             if nombre not in nombres:
                 tarjeta.hide()
+        self._ajustar_temporizador()
+
+    def _contar(self) -> None:
+        for tarjeta in self.tarjetas.values():
+            if tarjeta.espera_s > 0:
+                tarjeta.restar_segundo()
+        self._ajustar_temporizador()
+
+    def _ajustar_temporizador(self) -> None:
+        if any(t.espera_s > 0 for t in self.tarjetas.values()):
+            if not self.temporizador.isActive():
+                self.temporizador.start()
+        else:
+            self.temporizador.stop()
 
     def pedir_envio(self, nombre: str, valor: int) -> None:
         en_frase = NOMBRES_EN_FRASE.get(nombre, nombre)
