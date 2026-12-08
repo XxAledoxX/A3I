@@ -340,3 +340,8 @@ def insertar_lectura(id_variable: int, valor: float) -> None:
         (id_variable, valor),
         _credenciales_simulador(),
     )
+
+
+def actualizar_actuadores() -> None:
+    """Acerca cada actuador a su consigna lo que avanza en una vuelta del simulador."""
+    _ejecutar("CALL actualizar_actuadores()", (), _credenciales_simulador())

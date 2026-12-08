@@ -1,5 +1,5 @@
--- Envío de consignas a los actuadores de Científicos (RF-053), dentro de la banda normal (RF-055).
--- Todavía sin espera ni orden restringida (RF-057, RF-058)
+-- Consignas de los actuadores: envío de Científicos dentro de la banda normal (RF-053,
+-- RF-055) y avance del simulador (RF-054). Todavía sin espera ni orden restringida (RF-057, RF-058)
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -72,9 +72,39 @@ BEGIN
     WHERE id_dispositivo = v_id;
 END //
 
+-- paso_simulador_s tiene que coincidir con SEGUNDOS_SIMULADOR de config.py
+CREATE PROCEDURE actualizar_actuadores()
+BEGIN
+    DECLARE v_paso INT;
+
+    SELECT valor INTO v_paso FROM parametro WHERE nombre = 'paso_simulador_s';
+    IF v_paso IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Falta el parámetro paso_simulador_s';
+    END IF;
+
+    -- Cuentas con signo para que bajar no dé error con TINYINT UNSIGNED; movimiento
+    -- va antes que posicion para calcularlo con la posición de antes
+    UPDATE actuador
+    SET movimiento = IF(CAST(velocidad AS SIGNED) * v_paso
+                            >= ABS(CAST(posicion AS SIGNED) - CAST(consigna AS SIGNED)),
+                        'inmovil', 'en_movimiento'),
+        posicion = IF(posicion < consigna,
+                      LEAST(CAST(posicion AS SIGNED) + CAST(velocidad AS SIGNED) * v_paso,
+                            CAST(consigna AS SIGNED)),
+                      GREATEST(CAST(posicion AS SIGNED) - CAST(velocidad AS SIGNED) * v_paso,
+                               CAST(consigna AS SIGNED)))
+    WHERE posicion <> consigna;
+
+    UPDATE actuador
+    SET movimiento = 'inmovil'
+    WHERE posicion = consigna AND movimiento = 'en_movimiento';
+END //
+
 DELIMITER ;
 
 GRANT EXECUTE ON PROCEDURE a3i.fijar_consigna TO
     'a3i_cientificos'@'localhost', 'a3i_cientificos'@'127.0.0.1';
+GRANT EXECUTE ON PROCEDURE a3i.actualizar_actuadores TO
+    'a3i_simulador'@'localhost', 'a3i_simulador'@'127.0.0.1';
 
 FLUSH PRIVILEGES;
