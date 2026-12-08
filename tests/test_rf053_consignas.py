@@ -222,7 +222,8 @@ class PruebasVista(unittest.TestCase):
 class PruebasControlador(unittest.TestCase):
     def setUp(self):
         self.vista = mock.Mock()
-        self.controlador = ControladorActuadores(self.vista, 7)
+        self.controlador = ControladorActuadores(self.vista, 7, login="cientifico1",
+                                                 cuenta_bloqueada=mock.Mock())
 
     def test_conecta_la_senal(self):
         self.vista.consigna_pedida.connect.assert_called_once_with(self.controlador.enviar)

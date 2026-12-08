@@ -104,10 +104,10 @@ class PruebasVista(unittest.TestCase):
         self.vista.mostrar_solicitudes([solicitud(7)])
         emitidas = []
         self.vista.aprobacion_pedida.connect(lambda *a: emitidas.append(a))
-        with mock.patch.object(self.vista, "pedir_comentario",
-                               return_value="Visto") as pedir:
+        with mock.patch.object(self.vista, "pedir_aprobacion",
+                               return_value=("Visto", "secreta")) as pedir:
             self._boton(0, "Aprobar").click()
-        self.assertEqual(emitidas, [(7, "Visto")])
+        self.assertEqual(emitidas, [(7, "Visto", "secreta")])
         self.assertEqual(pedir.call_args.args[1], "¿Aprobar la solicitud de Tech Dos?")
 
     def test_rechazar_sin_comentario(self):
@@ -123,7 +123,8 @@ class PruebasVista(unittest.TestCase):
         emitidas = []
         self.vista.aprobacion_pedida.connect(lambda *a: emitidas.append(a))
         self.vista.rechazo_pedido.connect(lambda *a: emitidas.append(a))
-        with mock.patch.object(self.vista, "pedir_comentario", return_value=None):
+        with mock.patch.object(self.vista, "pedir_comentario", return_value=None), \
+                mock.patch.object(self.vista, "pedir_aprobacion", return_value=None):
             self._boton(0, "Aprobar").click()
             self._boton(0, "Rechazar").click()
         self.assertEqual(emitidas, [])
@@ -135,7 +136,11 @@ class PruebasControlador(unittest.TestCase):
         self.repositorio = mock.patch.object(controlador_por_aprobar, "repositorio").start()
         self.addCleanup(mock.patch.stopall)
         self.repositorio.por_aprobar.return_value = [solicitud(1), solicitud(2)]
-        self.controlador = ControladorPorAprobar(self.vista, 9)
+        # La contraseña se da por buena: la reautenticación la prueba test_rf059
+        mock.patch.object(controlador_por_aprobar.reautenticacion, "comprobar",
+                          return_value=True).start()
+        self.controlador = ControladorPorAprobar(self.vista, 9, login="jefe_tech",
+                                                 cuenta_bloqueada=mock.Mock())
 
     def test_carga_al_abrir(self):
         self.vista.abierta.emit()
@@ -144,7 +149,7 @@ class PruebasControlador(unittest.TestCase):
 
     def test_aprobar_y_recargar(self):
         self.repositorio.por_aprobar.return_value = [solicitud(2)]
-        self.vista.aprobacion_pedida.emit(1, "Visto")
+        self.vista.aprobacion_pedida.emit(1, "Visto", "secreta")
         self.repositorio.aprobar_solicitud.assert_called_once_with(9, 1, "Visto")
         self.assertEqual(self.vista.mensaje.text(), MENSAJE_APROBADA)
         self.assertEqual(self.vista.tabla.rowCount(), 1)
@@ -157,7 +162,7 @@ class PruebasControlador(unittest.TestCase):
     def test_error_de_regla_muestra_el_mensaje_de_la_bd(self):
         self.repositorio.aprobar_solicitud.side_effect = ErrorRegla(
             "La solicitud ya no está pendiente")
-        self.vista.aprobacion_pedida.emit(1, "")
+        self.vista.aprobacion_pedida.emit(1, "", "secreta")
         self.assertEqual(self.vista.mensaje.text(), "La solicitud ya no está pendiente")
         self.repositorio.por_aprobar.assert_called_with(9)
 

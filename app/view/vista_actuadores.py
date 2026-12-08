@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.view.dialogo_contrasena import pedir_contrasena
 from app.view.estilos import PALETA
 from app.view.indicador_actuador import (
     DURACION_DESLIZ,
@@ -295,6 +296,8 @@ class VistaActuadores(QWidget):
     mostrar_actuadores en cada refresco; el de actuadores envía las consignas."""
 
     consigna_pedida = Signal(str, int)
+    # nombre, valor y contraseña: la orden que usa un permiso (RF-059)
+    consigna_restringida_pedida = Signal(str, int, str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
@@ -408,9 +411,16 @@ class VistaActuadores(QWidget):
         pregunta = f"¿Poner {en_frase} al {valor} %?"
         tarjeta = self.tarjetas.get(nombre)
         if tarjeta is not None and tarjeta.usa_permiso():
-            pregunta += " Se usará tu permiso."
-        if self.confirmar(pregunta):
+            contrasena = self.pedir_contrasena(f"{pregunta} Se usará tu permiso.")
+            if contrasena is not None:
+                self.consigna_restringida_pedida.emit(nombre, valor, contrasena)
+        elif self.confirmar(pregunta):
             self.consigna_pedida.emit(nombre, valor)
+
+    def pedir_contrasena(self, pregunta: str) -> str | None:
+        """La contraseña, o None si se cancela."""
+        datos = pedir_contrasena(self, "Enviar consigna", pregunta)
+        return datos[1] if datos is not None else None
 
     def confirmar(self, pregunta: str) -> bool:
         respuesta = QMessageBox.question(self, "Enviar consigna", pregunta)

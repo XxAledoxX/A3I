@@ -256,6 +256,9 @@ class PruebasTarjeta(unittest.TestCase):
         self.vista.confirmar = lambda pregunta: self.preguntas.append(pregunta) or True
         self.pedidas: list[tuple] = []
         self.vista.consigna_pedida.connect(lambda n, v: self.pedidas.append((n, v)))
+        self.vista.pedir_contrasena = lambda pregunta: self.preguntas.append(pregunta) or "secreta"
+        self.vista.consigna_restringida_pedida.connect(
+            lambda n, v, _contrasena: self.pedidas.append((n, v)))
         self.vista.show()
 
     def _tarjeta(self, datos: dict, valor: int):

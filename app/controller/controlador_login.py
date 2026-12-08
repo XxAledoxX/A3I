@@ -23,6 +23,7 @@ from app.view.ventana_principal import VentanaPrincipal
 MENSAJE_ERROR = "Usuario o contraseña incorrectos."
 MENSAJE_SIN_CONEXION = "No se ha podido conectar. Inténtalo más tarde."
 MENSAJE_INACTIVIDAD = "La sesión se ha cerrado por inactividad."
+MENSAJE_BLOQUEADA = "Tu cuenta se ha bloqueado por demasiados intentos fallidos."
 
 # Eventos que cuentan como que el usuario sigue usando la aplicación
 EVENTOS_ACTIVIDAD = {QEvent.KeyPress, QEvent.MouseButtonPress, QEvent.Wheel}
@@ -105,10 +106,12 @@ class ControladorLogin:
             self.controlador_actuadores = ControladorActuadores(
                 self.ventana_principal.actuadores, usuario.id_usuario,
                 self.controlador_panel.refrescar if self.controlador_panel else None,
+                login=usuario.login, cuenta_bloqueada=self.cuenta_bloqueada,
             )
         if self.ventana_principal.por_aprobar is not None:
             self.controlador_por_aprobar = ControladorPorAprobar(
-                self.ventana_principal.por_aprobar, usuario.id_usuario
+                self.ventana_principal.por_aprobar, usuario.id_usuario,
+                login=usuario.login, cuenta_bloqueada=self.cuenta_bloqueada,
             )
         if self.ventana_principal.alertas is not None:
             self.controlador_alertas = ControladorAlertas(
@@ -174,3 +177,8 @@ class ControladorLogin:
     def sesion_caducada(self) -> None:
         self.cerrar_sesion()
         self.ventana_login.mostrar_error(MENSAJE_INACTIVIDAD)
+
+    def cuenta_bloqueada(self) -> None:
+        """Al bloquearse con la contraseña de una acción crítica (RF-059)."""
+        self.cerrar_sesion()
+        self.ventana_login.mostrar_error(MENSAJE_BLOQUEADA)
