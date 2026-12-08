@@ -19,7 +19,9 @@ from app.view.panel_seguridad import TarjetaActuador
 
 MENSAJE_VACIA = "No tienes actuadores a tu cargo."
 COLUMNAS_REJILLA = 3
-TEXTO_SIN_ENVIAR = "Sin enviar"
+MENSAJE_RESTRINGIDA = "La banda restringida necesita una solicitud autorizada"
+MENSAJE_PROHIBIDA = "Consigna en banda prohibida"
+MENSAJES_BANDA = {"restringida": MENSAJE_RESTRINGIDA, "prohibida": MENSAJE_PROHIBIDA}
 # Para la pregunta de confirmación
 NOMBRES_EN_FRASE = {
     "turbina": "la turbina",
@@ -34,11 +36,23 @@ MOVIMIENTOS = {
 }
 
 
+def aviso(banda: str, hay_cambio: bool) -> tuple[str, str] | None:
+    """Un solo aviso por tarjeta: la banda manda sobre el cambio sin enviar."""
+    if banda == "prohibida":
+        return "alarma", "Prohibida"
+    if banda == "restringida":
+        return "aviso", "Restringida"
+    if hay_cambio:
+        return "aviso", "Sin enviar"
+    return None
+
+
 class TarjetaActuadorPlanta(TarjetaActuador):
     """Tarjeta de Seguridad con el indicador y lo necesario para enviar la consigna.
     La consigna elegida es la de la rueda; la guardada, la que llega de la BD."""
 
     envio_pedido = Signal(str, int)
+    envio_rechazado = Signal(str)
 
     def __init__(self, nombre: str) -> None:
         super().__init__(ETIQUETAS_DISPOSITIVO.get(nombre, nombre))
@@ -73,23 +87,25 @@ class TarjetaActuadorPlanta(TarjetaActuador):
             boton.setProperty("tipo", "secundario")
             boton.clicked.connect(lambda _=False, paso=paso: self._mover(paso))
         self.movimiento = QLabel()
-        self.sin_enviar = QLabel()
-        poner_estado(self.sin_enviar, "aviso", TEXTO_SIN_ENVIAR)
-        self.sin_enviar.hide()
+        self.aviso = QLabel()
+        # Con el estilo puesto desde el principio, el tamaño ya cuenta el relleno
+        poner_estado(self.aviso, "aviso", "")
+        self.aviso.hide()
         self.enviar = QPushButton("Enviar")
         self.enviar.setProperty("tipo", "primario")
         self.enviar.clicked.connect(self._pedir_envio)
-        fila_envio = QHBoxLayout()
-        fila_envio.addWidget(self.menos)
-        fila_envio.addWidget(self.mas)
-        fila_envio.addWidget(self.movimiento)
-        fila_envio.addWidget(self.sin_enviar)
-        fila_envio.addStretch()
-        fila_envio.addWidget(self.enviar)
+        # Estado del equipo y movimiento en una fila; la orden en otra
+        self.fila_estado.insertWidget(1, self.movimiento)
+        fila_orden = QHBoxLayout()
+        fila_orden.addWidget(self.menos)
+        fila_orden.addWidget(self.mas)
+        fila_orden.addWidget(self.aviso, 0, Qt.AlignVCenter)
+        fila_orden.addStretch()
+        fila_orden.addWidget(self.enviar)
 
         self.layout_tarjeta.insertWidget(1, self.indicador)
         self.layout_tarjeta.insertLayout(2, fila_valores)
-        self.layout_tarjeta.insertLayout(3, fila_envio)
+        self.layout_tarjeta.addLayout(fila_orden)
         self.layout_tarjeta.addStretch()
         self._mostrar_elegida(self.elegida())
 
@@ -106,6 +122,7 @@ class TarjetaActuadorPlanta(TarjetaActuador):
             return
         self.posicion.setText(f"{actuador['posicion']} %")
         self.indicador.poner_posicion(actuador["posicion"])
+        self.indicador.poner_bandas(actuador["max_normal"], actuador["max_restringida"])
         if not self.hay_cambio():
             self.indicador.poner_consigna(actuador["consigna"])
         self.guardada = actuador["consigna"]
@@ -122,10 +139,17 @@ class TarjetaActuadorPlanta(TarjetaActuador):
 
     def _mostrar_elegida(self, valor: int) -> None:
         self.consigna.setText(f"Consigna {valor} %")
-        self.sin_enviar.setVisible(self.hay_cambio())
+        estado = aviso(self.indicador.banda_consigna(), self.hay_cambio())
+        if estado is not None:
+            poner_estado(self.aviso, *estado)
+        self.aviso.setVisible(estado is not None)
 
     def _pedir_envio(self) -> None:
-        if self.hay_cambio():
+        """Fuera de la banda normal no llega a la BD (la restringida con permiso, en RF-058)."""
+        mensaje = MENSAJES_BANDA.get(self.indicador.banda_consigna())
+        if mensaje is not None:
+            self.envio_rechazado.emit(mensaje)
+        elif self.hay_cambio():
             self.envio_pedido.emit(self.clave, self.elegida())
 
 
@@ -175,6 +199,7 @@ class VistaActuadores(QWidget):
             if tarjeta is None:
                 tarjeta = TarjetaActuadorPlanta(nombre)
                 tarjeta.envio_pedido.connect(self.pedir_envio)
+                tarjeta.envio_rechazado.connect(self.mostrar_error)
                 # Al elegir otra consigna el error anterior ya no viene a cuento
                 tarjeta.indicador.consigna_elegida.connect(self.mensaje.hide)
                 fila, columna = divmod(len(self.tarjetas), COLUMNAS_REJILLA)
@@ -219,11 +244,13 @@ if __name__ == "__main__":
     vista = VistaActuadores("Actuadores")
     vista.mostrar_actuadores([
         {"nombre": "turbina", "sector": "critico", "posicion": 40, "consigna": 60,
-         "movimiento": "en_movimiento", "estado": "operativo"},
+         "movimiento": "en_movimiento", "estado": "operativo",
+         "max_normal": 70, "max_restringida": 90},
         {"nombre": "bomba_agua", "sector": "cientifico", "posicion": 80, "consigna": 80,
-         "movimiento": "inmovil", "estado": "operativo"},
+         "movimiento": "inmovil", "estado": "operativo", "max_normal": 80, "max_restringida": 95},
         {"nombre": "humidificador", "sector": "cientifico", "posicion": 0, "consigna": 0,
-         "movimiento": "inmovil", "estado": "a_revisar"},
+         "movimiento": "inmovil", "estado": "a_revisar",
+         "max_normal": 60, "max_restringida": 85},
     ])
     vista.resize(1134, 700)
     vista.show()
