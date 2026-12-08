@@ -166,7 +166,7 @@ class PruebasVista(unittest.TestCase):
         self._girar(65)
         self.vista.mostrar_actuadores([actuador(posicion=30, consigna=60)])
         self.assertEqual(self.tarjeta.elegida(), 65)
-        self.assertEqual(self.tarjeta.indicador.posicion, 30)
+        self.assertEqual(self.tarjeta.posicion.text(), "30 %")
         self.assertFalse(self.tarjeta.aviso.isHidden())
 
     def test_sin_cambios_sigue_a_la_guardada(self):
