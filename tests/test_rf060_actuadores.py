@@ -14,9 +14,19 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import QApplication
+
+from app.controller import controlador_login
+from app.controller.controlador_login import ControladorLogin
+from app.controller.controlador_panel import ControladorPanel
 from app.model import repositorio
 from app.model.repositorio import ErrorBaseDatos, ErrorRegla
+from app.model.usuario import Usuario
+from app.view.vista_actuadores import VistaActuadores
 from tests.bd import PruebaConTransaccion, hay_bd
+
+app = QApplication.instance() or QApplication([])
 
 # Valor de espera_consigna_s en db/017_actuadores.sql
 ESPERA_S = 20
@@ -199,6 +209,41 @@ class PruebasPermisos(_ConUsuarios):
         self.assertEqual(self._error(repositorio.iniciar_permiso, "cientifico1", id_solicitud),
                          "El permiso ha caducado")
         self.assertEqual(self._resultado("cientifico1", "bomba_agua", 90), MENSAJE_RESTRINGIDA)
+
+
+
+class PruebasConexionPerdida(unittest.TestCase):
+    """controlador_login avisa a la vista de actuadores; el login y el refresco se simulan."""
+
+    def setUp(self):
+        usuario = Usuario(id_usuario=1, nombre="Lucía Herrera", login="cientifico1",
+                          perfil="cientificos", nivel=2, rango="empleado")
+        mock.patch.object(controlador_login.autenticacion, "autenticar",
+                          return_value=usuario).start()
+        # Sin hilo de refresco: error_conexion solo llega cuando lo emite la prueba
+        mock.patch.object(ControladorPanel, "iniciar").start()
+        self.sin_conexion = mock.patch.object(VistaActuadores, "sin_conexion").start()
+        self.addCleanup(mock.patch.stopall)
+        self.controlador = ControladorLogin()
+        self.controlador.iniciar_sesion("cientifico1", "Cientifico1.Prueba")
+        self.addCleanup(self._cerrar)
+
+    def _cerrar(self) -> None:
+        if self.controlador.ventana_principal is not None:
+            self.controlador.cerrar_sesion()
+        self.controlador.ventana_login.close()
+        self.controlador.ventana_login.deleteLater()
+        QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+    def test_conexion_perdida_llega_a_los_actuadores(self):
+        self.assertIsNotNone(self.controlador.ventana_principal.actuadores)
+        self.sin_conexion.assert_not_called()
+        self.controlador.controlador_panel.error_conexion.emit()
+        self.sin_conexion.assert_called_once_with()
+
+    def test_los_datos_no_la_llaman(self):
+        self.controlador.controlador_panel.datos_recibidos.emit()
+        self.sin_conexion.assert_not_called()
 
 
 if __name__ == "__main__":
