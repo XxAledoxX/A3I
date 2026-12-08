@@ -1,5 +1,5 @@
--- Consignas de los actuadores: envío de Científicos dentro de la banda normal (RF-053,
--- RF-055) y avance del simulador (RF-054). Todavía sin espera ni orden restringida (RF-057, RF-058)
+-- Consignas de los actuadores: envío de Científicos dentro de la banda normal, una orden a la
+-- vez y con espera (RF-053, RF-055, RF-057), y avance del simulador (RF-054). Sin orden restringida (RF-058)
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -20,6 +20,11 @@ BEGIN
     DECLARE v_max_normal TINYINT UNSIGNED;
     DECLARE v_max_restringida TINYINT UNSIGNED;
     DECLARE v_posicion TINYINT UNSIGNED;
+    DECLARE v_movimiento VARCHAR(20);
+    DECLARE v_fecha_consigna DATETIME;
+    DECLARE v_espera INT;
+    DECLARE v_restante INT;
+    DECLARE v_mensaje VARCHAR(128);
 
     SELECT u.perfil, u.id_sector, u.rango, u.nivel
       INTO v_perfil, v_sector, v_rango, v_nivel
@@ -32,9 +37,9 @@ BEGIN
     END IF;
 
     SELECT a.id_dispositivo, s.perfil, s.id_sector, s.nivel, a.max_normal,
-           a.max_restringida, a.posicion
+           a.max_restringida, a.posicion, a.movimiento, a.fecha_consigna
       INTO v_id, v_perfil_sector, v_id_sector, v_nivel_sector, v_max_normal,
-           v_max_restringida, v_posicion
+           v_max_restringida, v_posicion, v_movimiento, v_fecha_consigna
     FROM actuador a
     JOIN dispositivo d ON d.id_dispositivo = a.id_dispositivo
     JOIN sector s ON s.id_sector = d.id_sector
@@ -62,6 +67,21 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Consigna en banda prohibida';
     ELSEIF p_consigna > v_max_normal THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La banda restringida necesita una solicitud autorizada';
+    END IF;
+
+    IF v_movimiento = 'en_movimiento' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El actuador todavía se está moviendo';
+    END IF;
+
+    SELECT valor INTO v_espera FROM parametro WHERE nombre = 'espera_consigna_s';
+    IF v_espera IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Falta el parámetro espera_consigna_s';
+    END IF;
+    -- Fechas en segundos enteros: lo que falta ya está redondeado hacia arriba
+    SET v_restante = v_espera - TIMESTAMPDIFF(SECOND, v_fecha_consigna, NOW());
+    IF v_restante > 0 THEN
+        SET v_mensaje = CONCAT('Espera ', v_restante, ' s antes de dar otra orden');
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
     END IF;
 
     UPDATE actuador
