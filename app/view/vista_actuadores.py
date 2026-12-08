@@ -41,12 +41,13 @@ MOVIMIENTOS = {
 
 def aviso(banda: str, hay_cambio: bool, en_movimiento: bool = False,
           espera_s: int = 0) -> tuple[str, str] | None:
-    """Un solo aviso por tarjeta: banda, luego movimiento o espera, luego cambio sin enviar."""
+    """Un solo aviso por tarjeta: banda, luego movimiento o espera, luego cambio sin enviar.
+    Sin cambio, el movimiento ya lo dice la fila de estado."""
     if banda == "prohibida":
         return "alarma", "Prohibida"
     if banda == "restringida":
         return "aviso", "Restringida"
-    if en_movimiento:
+    if en_movimiento and hay_cambio:
         return "neutro", "En movimiento"
     if espera_s > 0:
         return "neutro", f"Espera {espera_s} s"

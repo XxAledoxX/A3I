@@ -52,11 +52,15 @@ class PruebasAviso(unittest.TestCase):
             # (banda, hay_cambio, en_movimiento, espera_s) → aviso
             (("prohibida", True, True, 12), ("alarma", "Prohibida")),
             (("restringida", True, True, 12), ("aviso", "Restringida")),
+            (("prohibida", False, False, 0), ("alarma", "Prohibida")),
+            (("restringida", False, False, 0), ("aviso", "Restringida")),
             (("normal", True, True, 12), ("neutro", "En movimiento")),
+            (("normal", True, True, 0), ("neutro", "En movimiento")),
+            (("normal", False, True, 0), None),
+            (("normal", False, True, 12), ("neutro", "Espera 12 s")),
             (("normal", True, False, 12), ("neutro", "Espera 12 s")),
             (("normal", False, False, 12), ("neutro", "Espera 12 s")),
             (("normal", True, False, 0), ("aviso", "Sin enviar")),
-            (("normal", False, True, 0), ("neutro", "En movimiento")),
             (("normal", False, False, 0), None),
         ]
         for argumentos, esperado in casos:
