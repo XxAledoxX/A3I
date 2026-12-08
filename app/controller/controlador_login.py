@@ -103,7 +103,8 @@ class ControladorLogin:
             )
         if self.ventana_principal.actuadores is not None:
             self.controlador_actuadores = ControladorActuadores(
-                self.ventana_principal.actuadores, usuario.id_usuario
+                self.ventana_principal.actuadores, usuario.id_usuario,
+                self.controlador_panel.refrescar if self.controlador_panel else None,
             )
         if self.ventana_principal.por_aprobar is not None:
             self.controlador_por_aprobar = ControladorPorAprobar(
@@ -130,6 +131,8 @@ class ControladorLogin:
             vistas_actuadores,
         )
         self._avisar_sin_conexion(self.controlador_panel)
+        if ventana.actuadores is not None:
+            self.controlador_panel.error_conexion.connect(ventana.actuadores.sin_conexion)
         self.controlador_panel.iniciar()
 
     def _avisar_sin_conexion(self, controlador: ControladorPanel) -> None:
