@@ -50,6 +50,7 @@ SEGUNDOS_REFRESCO = 5
 SEGUNDOS_REFRESCO_ALERTAS = 1
 
 # Cada cuántos segundos mete el simulador una lectura de cada variable
+# Tiene que coincidir con paso_simulador_s de la BD
 SEGUNDOS_SIMULADOR = 5
 
 # Máximo de puntos que devuelve el histórico de una variable
