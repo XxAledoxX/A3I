@@ -1,5 +1,5 @@
--- Envío de consignas a los actuadores de Científicos (RF-053).
--- Todavía sin bandas, espera ni orden restringida (RF-055, RF-057, RF-058)
+-- Envío de consignas a los actuadores de Científicos (RF-053), dentro de la banda normal (RF-055).
+-- Todavía sin espera ni orden restringida (RF-057, RF-058)
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -18,6 +18,7 @@ BEGIN
     DECLARE v_id_sector INT;
     DECLARE v_nivel_sector INT;
     DECLARE v_max_normal TINYINT UNSIGNED;
+    DECLARE v_max_restringida TINYINT UNSIGNED;
     DECLARE v_posicion TINYINT UNSIGNED;
 
     SELECT u.perfil, u.id_sector, u.rango, u.nivel
@@ -30,8 +31,10 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No autorizado';
     END IF;
 
-    SELECT a.id_dispositivo, s.perfil, s.id_sector, s.nivel, a.max_normal, a.posicion
-      INTO v_id, v_perfil_sector, v_id_sector, v_nivel_sector, v_max_normal, v_posicion
+    SELECT a.id_dispositivo, s.perfil, s.id_sector, s.nivel, a.max_normal,
+           a.max_restringida, a.posicion
+      INTO v_id, v_perfil_sector, v_id_sector, v_nivel_sector, v_max_normal,
+           v_max_restringida, v_posicion
     FROM actuador a
     JOIN dispositivo d ON d.id_dispositivo = a.id_dispositivo
     JOIN sector s ON s.id_sector = d.id_sector
@@ -53,6 +56,12 @@ BEGIN
 
     IF p_consigna IS NULL OR p_consigna < 0 OR p_consigna > 100 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La consigna tiene que estar entre 0 y 100';
+    END IF;
+
+    IF p_consigna > v_max_restringida THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Consigna en banda prohibida';
+    ELSEIF p_consigna > v_max_normal THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La banda restringida necesita una solicitud autorizada';
     END IF;
 
     UPDATE actuador
