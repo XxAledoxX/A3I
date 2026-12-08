@@ -1,5 +1,6 @@
--- Consignas de los actuadores: envío de Científicos dentro de la banda normal, una orden a la
--- vez y con espera (RF-053, RF-055, RF-057), y avance del simulador (RF-054). Sin orden restringida (RF-058)
+-- Consignas de los actuadores: envío de Científicos en la banda normal, o en la restringida con
+-- un permiso de un solo uso, una orden a la vez y con espera (RF-053, RF-055, RF-057, RF-058),
+-- y avance del simulador (RF-054)
 
 SET NAMES utf8mb4;
 USE a3i;
@@ -35,6 +36,9 @@ BEGIN
     DECLARE v_espera INT;
     DECLARE v_restante INT;
     DECLARE v_mensaje VARCHAR(128);
+    DECLARE v_objetivo INT;
+    DECLARE v_consigna_permiso TINYINT UNSIGNED;
+    DECLARE v_fecha_orden DATETIME;
 
     SELECT u.perfil INTO v_perfil
     FROM usuario u
@@ -70,7 +74,30 @@ BEGIN
     IF p_consigna > v_max_restringida THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Consigna en banda prohibida';
     ELSEIF p_consigna > v_max_normal THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La banda restringida necesita una solicitud autorizada';
+        -- Primero un permiso con este valor y sin usar; si no, uno sin usar; si no, cualquiera
+        SELECT o.id_objetivo, o.consigna, o.fecha_orden
+          INTO v_objetivo, v_consigna_permiso, v_fecha_orden
+        FROM solicitud s
+        JOIN objetivo_solicitud o ON o.id_solicitud = s.id_solicitud
+        WHERE s.id_solicitante = p_id_usuario
+          AND s.tipo = 'accion_restringida'
+          AND s.estado = 'aceptada' AND s.fase = 'ejecucion'
+          AND NOW() < s.fecha_inicio + INTERVAL s.duracion_min MINUTE
+          AND o.id_dispositivo = v_id
+        ORDER BY o.consigna = p_consigna AND o.fecha_orden IS NULL DESC,
+                 o.fecha_orden IS NULL DESC, s.fecha_inicio DESC
+        LIMIT 1
+        FOR UPDATE;
+        IF v_objetivo IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La banda restringida necesita una solicitud autorizada';
+        END IF;
+        IF v_consigna_permiso <> p_consigna THEN
+            SET v_mensaje = CONCAT('Tu permiso es para ', v_consigna_permiso, ' %');
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
+        END IF;
+        IF v_fecha_orden IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El permiso ya se ha usado';
+        END IF;
     END IF;
 
     IF v_movimiento = 'en_movimiento' THEN
@@ -88,6 +115,17 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
     END IF;
 
+    IF v_objetivo IS NOT NULL THEN
+        -- Lo que impide usar dos veces el permiso es el ROW_COUNT; el FOR UPDATE solo hace esperar
+        UPDATE objetivo_solicitud
+        SET fecha_orden = NOW()
+        WHERE id_objetivo = v_objetivo AND fecha_orden IS NULL;
+        IF ROW_COUNT() = 0 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El permiso ya se ha usado';
+        END IF;
+    END IF;
+
+    -- Con autocommit, la marca y este UPDATE no son atómicos: se acepta porque todo está comprobado antes
     UPDATE actuador
     SET consigna = p_consigna,
         fecha_consigna = NOW(),
