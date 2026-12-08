@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Borra las BD a3i y a3i_lecturas y las vuelve a crear con los scripts de db/
+# Borra las BD a3i, a3i_lecturas y a3i_auditoria y las vuelve a crear con los scripts de db/
 # Uso: ./db/reset_db.sh (pide la contraseña de root)
 set -euo pipefail
 
