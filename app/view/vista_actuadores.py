@@ -37,6 +37,7 @@ MENSAJES_BANDA = {"restringida": MENSAJE_RESTRINGIDA, "prohibida": MENSAJE_PROHI
 # Iguales a los de fijar_consigna en db/018
 MENSAJE_MOVIMIENTO = "El actuador todavía se está moviendo"
 MENSAJE_ESPERA = "Espera {} s antes de dar otra orden"
+MENSAJE_OTRO_PERMISO = "Tu permiso es para {} %"
 # Para la pregunta de confirmación
 NOMBRES_EN_FRASE = {
     "turbina": "la turbina",
@@ -49,6 +50,13 @@ MOVIMIENTOS = {
     "inmovil": ("neutro", "Inmóvil"),
     "en_movimiento": ("neutro", "En movimiento"),
 }
+
+
+def banda_con_permiso(banda: str, elegida: int, autorizada: int | None) -> str:
+    """Con permiso para exactamente ese valor, la restringida se trata como normal (RF-058)."""
+    if banda == "restringida" and autorizada is not None and elegida == autorizada:
+        return "normal"
+    return banda
 
 
 def aviso(banda: str, hay_cambio: bool, en_movimiento: bool = False,
@@ -174,6 +182,9 @@ class TarjetaActuadorPlanta(TarjetaActuador):
             boton.setProperty("tipo", "secundario")
             boton.clicked.connect(lambda _=False, paso=paso: self._mover(paso))
         self.movimiento = QLabel()
+        self.consigna_autorizada: int | None = None
+        self.permiso = QLabel()
+        self.permiso.hide()
         self.aviso = QLabel()
         # Con el estilo puesto desde el principio, el tamaño ya cuenta el relleno
         poner_estado(self.aviso, "aviso", "")
@@ -183,6 +194,7 @@ class TarjetaActuadorPlanta(TarjetaActuador):
         self.enviar.clicked.connect(self._pedir_envio)
         # Estado del equipo y movimiento en una fila; la orden en otra
         self.fila_estado.insertWidget(1, self.movimiento)
+        self.fila_estado.insertWidget(2, self.permiso)
         fila_orden = QHBoxLayout()
         fila_orden.addWidget(self.menos)
         fila_orden.addWidget(self.mas)
@@ -222,6 +234,10 @@ class TarjetaActuadorPlanta(TarjetaActuador):
         self.en_movimiento = movimiento == "en_movimiento"
         # La BD manda: corrige la cuenta atrás de la vista en cada refresco
         self.espera_s = actuador.get("espera_restante_s", 0)
+        self.consigna_autorizada = actuador.get("consigna_autorizada")
+        if self.consigna_autorizada is not None:
+            poner_estado(self.permiso, "ok", f"Permiso para {self.consigna_autorizada} %")
+        self.permiso.setVisible(self.consigna_autorizada is not None)
         poner_estado(self.movimiento, *MOVIMIENTOS.get(movimiento, ("neutro", movimiento)))
         self._mostrar_elegida(self.elegida())
 
@@ -246,16 +262,24 @@ class TarjetaActuadorPlanta(TarjetaActuador):
 
     def _mostrar_elegida(self, valor: int) -> None:
         self.consigna.setText(f"Consigna {valor} %")
-        estado = aviso(self.indicador.banda_consigna(), self.hay_cambio(),
-                       self.en_movimiento, self.espera_s)
+        estado = aviso(self.banda(), self.hay_cambio(), self.en_movimiento, self.espera_s)
         if estado is not None:
             poner_estado(self.aviso, *estado)
         self.aviso.setVisible(estado is not None)
 
+    def banda(self) -> str:
+        return banda_con_permiso(self.indicador.banda_consigna(), self.elegida(),
+                                 self.consigna_autorizada)
+
+    def usa_permiso(self) -> bool:
+        return self.banda() != self.indicador.banda_consigna()
+
     def _pedir_envio(self) -> None:
-        """Explica por qué no envía; fuera de la banda normal no llega a la BD (la
-        restringida con permiso, en RF-058)."""
-        mensaje = MENSAJES_BANDA.get(self.indicador.banda_consigna())
+        """Explica por qué no envía; fuera de la banda normal solo llega a la BD con
+        el permiso para ese valor."""
+        mensaje = MENSAJES_BANDA.get(self.banda())
+        if mensaje == MENSAJE_RESTRINGIDA and self.consigna_autorizada is not None:
+            mensaje = MENSAJE_OTRO_PERMISO.format(self.consigna_autorizada)
         if mensaje is None and self.en_movimiento:
             mensaje = MENSAJE_MOVIMIENTO
         elif mensaje is None and self.espera_s > 0:
@@ -381,7 +405,11 @@ class VistaActuadores(QWidget):
 
     def pedir_envio(self, nombre: str, valor: int) -> None:
         en_frase = NOMBRES_EN_FRASE.get(nombre, nombre)
-        if self.confirmar(f"¿Poner {en_frase} al {valor} %?"):
+        pregunta = f"¿Poner {en_frase} al {valor} %?"
+        tarjeta = self.tarjetas.get(nombre)
+        if tarjeta is not None and tarjeta.usa_permiso():
+            pregunta += " Se usará tu permiso."
+        if self.confirmar(pregunta):
             self.consigna_pedida.emit(nombre, valor)
 
     def confirmar(self, pregunta: str) -> bool:
