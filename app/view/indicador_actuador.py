@@ -26,7 +26,10 @@ ANGULO_RUEDA_MAX = -60
 
 COLOR_FONDO = PALETA["borde"]
 COLOR_RECORRIDO = PALETA["verde_texto"]
-COLOR_PENDIENTE = PALETA["verde"]
+COLOR_ZONAS = {"restringida": PALETA["ambar_medio"], "prohibida": PALETA["rojo_medio"]}
+# El tramo pendiente va entero del color de la banda de la consigna
+COLORES_PENDIENTE = {"normal": PALETA["verde"], "restringida": PALETA["ambar"],
+                     "prohibida": PALETA["rojo"]}
 COLOR_POSICION = PALETA["azul_marino"]
 COLOR_CONSIGNA = PALETA["turquesa"]
 COLOR_MARCAS = PALETA["pizarra"]
@@ -42,6 +45,17 @@ def tramos(posicion: int, consigna: int) -> tuple[int, int, int]:
     """Recorrido de 0 al menor de los dos y pendiente del menor al mayor, suba o baje."""
     desde, hasta = sorted((limitar(posicion), limitar(consigna)))
     return desde, desde, hasta
+
+
+def banda(valor: int, max_normal: int | None, max_restringida: int | None) -> str:
+    """Bandas solo por arriba; sin bandas todo es normal."""
+    if max_normal is None or max_restringida is None:
+        return "normal"
+    if valor > max_restringida:
+        return "prohibida"
+    if valor > max_normal:
+        return "restringida"
+    return "normal"
 
 
 def angulo(valor: int) -> float:
@@ -94,6 +108,8 @@ class IndicadorActuador(QWidget):
         super().__init__()
         self.posicion = 0
         self.consigna = 0
+        self.max_normal: int | None = None
+        self.max_restringida: int | None = None
 
         self.rueda = RuedaConsigna()
         self.rueda.setRange(0, 100)
@@ -117,6 +133,14 @@ class IndicadorActuador(QWidget):
         self.posicion = limitar(valor)
         self.update()
 
+    def poner_bandas(self, max_normal: int | None, max_restringida: int | None) -> None:
+        self.max_normal = max_normal
+        self.max_restringida = max_restringida
+        self.update()
+
+    def banda_consigna(self) -> str:
+        return banda(self.consigna, self.max_normal, self.max_restringida)
+
     def poner_consigna(self, valor: int) -> None:
         """Desde fuera: mueve también la rueda, sin avisar de que se ha elegido."""
         self.consigna = limitar(valor)
@@ -137,9 +161,13 @@ class IndicadorActuador(QWidget):
         caja = QRectF(centro.x() - RADIO, centro.y() - RADIO, 2 * RADIO, 2 * RADIO)
 
         recorrido, desde, hasta = tramos(self.posicion, self.consigna)
-        for inicio, fin, color in ((0, 100, COLOR_FONDO),
-                                   (0, recorrido, COLOR_RECORRIDO),
-                                   (desde, hasta, COLOR_PENDIENTE)):
+        trazos = [(0, 100, COLOR_FONDO)]
+        if self.max_normal is not None and self.max_restringida is not None:
+            trazos += [(self.max_normal, self.max_restringida, COLOR_ZONAS["restringida"]),
+                       (self.max_restringida, 100, COLOR_ZONAS["prohibida"])]
+        trazos += [(0, recorrido, COLOR_RECORRIDO),
+                   (desde, hasta, COLORES_PENDIENTE[self.banda_consigna()])]
+        for inicio, fin, color in trazos:
             if fin > inicio:
                 pintor.setPen(QPen(QColor(color), GROSOR, Qt.SolidLine, Qt.FlatCap))
                 # drawArc cuenta en dieciseisavos de grado y en sentido antihorario

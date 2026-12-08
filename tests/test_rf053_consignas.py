@@ -149,11 +149,11 @@ class PruebasVista(unittest.TestCase):
         self.preguntas = [c.args[0] for c in confirmar.call_args_list]
 
     def test_girar_cambia_la_elegida(self):
-        self.assertTrue(self.tarjeta.sin_enviar.isHidden())
-        self._girar(75)
-        self.assertEqual(self.tarjeta.elegida(), 75)
-        self.assertEqual(self.tarjeta.consigna.text(), "Consigna 75 %")
-        self.assertFalse(self.tarjeta.sin_enviar.isHidden())
+        self.assertTrue(self.tarjeta.aviso.isHidden())
+        self._girar(65)
+        self.assertEqual(self.tarjeta.elegida(), 65)
+        self.assertEqual(self.tarjeta.consigna.text(), "Consigna 65 %")
+        self.assertFalse(self.tarjeta.aviso.isHidden())
 
     def test_mas_y_menos(self):
         self.tarjeta.mas.click()
@@ -163,28 +163,28 @@ class PruebasVista(unittest.TestCase):
         self.assertEqual(self.tarjeta.elegida(), 59)
 
     def test_el_refresco_no_pisa_un_cambio_sin_enviar(self):
-        self._girar(75)
+        self._girar(65)
         self.vista.mostrar_actuadores([actuador(posicion=30, consigna=60)])
-        self.assertEqual(self.tarjeta.elegida(), 75)
+        self.assertEqual(self.tarjeta.elegida(), 65)
         self.assertEqual(self.tarjeta.indicador.posicion, 30)
-        self.assertFalse(self.tarjeta.sin_enviar.isHidden())
+        self.assertFalse(self.tarjeta.aviso.isHidden())
 
     def test_sin_cambios_sigue_a_la_guardada(self):
         self.vista.mostrar_actuadores([actuador(consigna=45)])
         self.assertEqual(self.tarjeta.elegida(), 45)
-        self.assertTrue(self.tarjeta.sin_enviar.isHidden())
+        self.assertTrue(self.tarjeta.aviso.isHidden())
 
     def test_aceptar_emite_la_senal(self):
-        self._girar(75)
+        self._girar(65)
         self._enviar(True)
-        self.assertEqual(self.preguntas, ["¿Poner la turbina al 75 %?"])
-        self.assertEqual(self.pedidas, [("turbina", 75)])
+        self.assertEqual(self.preguntas, ["¿Poner la turbina al 65 %?"])
+        self.assertEqual(self.pedidas, [("turbina", 65)])
 
     def test_cancelar_no_emite_nada(self):
-        self._girar(75)
+        self._girar(65)
         self._enviar(False)
         self.assertEqual(self.pedidas, [])
-        self.assertFalse(self.tarjeta.sin_enviar.isHidden())
+        self.assertFalse(self.tarjeta.aviso.isHidden())
 
     def test_sin_cambio_enviar_no_hace_nada(self):
         self._enviar(True)
@@ -192,17 +192,17 @@ class PruebasVista(unittest.TestCase):
         self.assertEqual(self.pedidas, [])
 
     def test_consigna_enviada_quita_sin_enviar(self):
-        self._girar(75)
+        self._girar(65)
         self.vista.mostrar_error("No puedes manejar este actuador")
-        self.vista.consigna_enviada("turbina", 75)
-        self.assertEqual(self.tarjeta.guardada, 75)
-        self.assertTrue(self.tarjeta.sin_enviar.isHidden())
+        self.vista.consigna_enviada("turbina", 65)
+        self.assertEqual(self.tarjeta.guardada, 65)
+        self.assertTrue(self.tarjeta.aviso.isHidden())
         self.assertTrue(self.vista.mensaje.isHidden())
 
     def test_elegir_otra_consigna_oculta_el_error(self):
         otra = actuador("bomba_agua", posicion=80, consigna=80)
         self.vista.mostrar_actuadores([actuador(), otra])
-        for cambiar in (lambda: self._girar(75), self.tarjeta.mas.click, self.tarjeta.menos.click,
+        for cambiar in (lambda: self._girar(65), self.tarjeta.mas.click, self.tarjeta.menos.click,
                         lambda: self.vista.tarjetas["bomba_agua"].indicador.rueda.setValue(70)):
             self.vista.mostrar_error("No puedes manejar este actuador")
             cambiar()
