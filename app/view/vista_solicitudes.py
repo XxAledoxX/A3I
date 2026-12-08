@@ -37,7 +37,7 @@ ETIQUETAS_TIPO = {
 # Tipos que cada perfil puede pedir desde esta pantalla
 TIPOS_PERFIL = {
     "tech": ["cambio_equipo", "mantenimiento", "revision", "acceso_sector"],
-    "cientificos": ["revision", "acceso_sector"],
+    "cientificos": ["revision", "acceso_sector", "accion_restringida"],
     "seguridad": ["revision", "acceso_sector"],
 }
 PRIORIDADES = [("baja", "Baja"), ("normal", "Normal"), ("alta", "Alta")]
@@ -67,6 +67,7 @@ MENSAJE_ENVIADA = "Solicitud enviada."
 MENSAJE_TIPO = "Elige el tipo"
 MENSAJE_SECTOR = "Elige el sector"
 MENSAJE_DISPOSITIVO = "Elige el dispositivo"
+MENSAJE_ACTUADOR = "Elige el actuador"
 MENSAJE_VACIA = "Todavía no has hecho ninguna solicitud."
 PREGUNTA_CANCELAR = "¿Cancelar la solicitud?"
 
@@ -95,6 +96,10 @@ class VistaSolicitudes(QWidget):
     sector_elegido = Signal(int)
     # tipo, prioridad, motivo, id_sector, duración, id_dispositivo (o None)
     envio_pedido = Signal(str, str, str, int, int, object)
+    # Acción restringida (RF-058): la lista de actuadores y la solicitud con su consigna
+    actuadores_pedidos = Signal()
+    # prioridad, motivo, duración, id_dispositivo, consigna
+    accion_restringida_pedida = Signal(str, str, int, int, int)
     cancelacion_pedida = Signal(int)
 
     def __init__(self, titulo: str, perfil: str) -> None:
@@ -142,6 +147,16 @@ class VistaSolicitudes(QWidget):
         self.selector_dispositivo = QComboBox()
         self.selector_dispositivo.setMinimumWidth(240)
         self.selector_dispositivo.addItem(SIN_ELEGIR, None)
+        self.selector_dispositivo.currentIndexChanged.connect(self._dispositivo_cambiado)
+        # Bandas de cada actuador de la acción restringida, por id_dispositivo
+        self.bandas: dict[int, tuple[int, int]] = {}
+
+        # Solo para la acción restringida; el rango es el de la banda restringida
+        self.consigna = QSpinBox()
+        self.consigna.setSuffix(" %")
+        self.consigna.setEnabled(False)
+        self.etiqueta_consigna = QLabel("Consigna")
+        self.etiqueta_consigna.setProperty("tipo", "etiqueta")
 
         self.selector_prioridad = QComboBox()
         for prioridad, texto in PRIORIDADES:
@@ -178,6 +193,8 @@ class VistaSolicitudes(QWidget):
         rejilla.addWidget(nombre, 3, 0)
         rejilla.addWidget(self.motivo, 3, 1, 1, 4)
         rejilla.addWidget(self.boton_enviar, 3, 5)
+        rejilla.addWidget(self.etiqueta_consigna, 2, 4)
+        rejilla.addWidget(self.consigna, 2, 5)
         return caja
 
     def _lista(self) -> QFrame:
@@ -220,6 +237,9 @@ class VistaSolicitudes(QWidget):
         # El controlador carga sectores y solicitudes al entrar en la sección
         self.abierta.emit()
 
+    def es_restringida(self) -> bool:
+        return self.selector_tipo.currentData() == "accion_restringida"
+
     def _tipo_cambiado(self) -> None:
         # El acceso a un sector no lleva dispositivo
         con_dispositivo = self.selector_tipo.currentData() != "acceso_sector"
@@ -227,7 +247,21 @@ class VistaSolicitudes(QWidget):
             self.selector_dispositivo.setCurrentIndex(0)
         self.selector_dispositivo.setEnabled(con_dispositivo)
 
+        # En la acción restringida el sector lo pone la BD con el del actuador
+        restringida = self.es_restringida()
+        self.selector_sector.setEnabled(not restringida)
+        self.etiqueta_consigna.setVisible(restringida)
+        self.consigna.setVisible(restringida)
+        self._vaciar_dispositivos()
+        if restringida:
+            self.selector_sector.setCurrentIndex(0)
+            self.actuadores_pedidos.emit()
+        elif self.selector_sector.currentData() is not None:
+            self.sector_elegido.emit(self.selector_sector.currentData())
+
     def _sector_cambiado(self) -> None:
+        if self.es_restringida():
+            return
         self._vaciar_dispositivos()
         id_sector = self.selector_sector.currentData()
         if id_sector is not None:
@@ -246,8 +280,24 @@ class VistaSolicitudes(QWidget):
             self.selector_sector.addItem(texto, fila["id_sector"])
 
     def _vaciar_dispositivos(self) -> None:
+        self.bandas = {}
         self.selector_dispositivo.clear()
         self.selector_dispositivo.addItem(SIN_ELEGIR, None)
+
+    def poner_actuadores(self, filas: list[dict]) -> None:
+        """Actuadores que puede manejar y tienen bandas, para la acción restringida."""
+        self._vaciar_dispositivos()
+        for fila in filas:
+            texto = ETIQUETAS_DISPOSITIVO.get(fila["nombre"], fila["nombre"])
+            self.bandas[fila["id_dispositivo"]] = (fila["max_normal"], fila["max_restringida"])
+            self.selector_dispositivo.addItem(texto, fila["id_dispositivo"])
+
+    def _dispositivo_cambiado(self) -> None:
+        bandas = self.bandas.get(self.selector_dispositivo.currentData())
+        self.consigna.setEnabled(bandas is not None)
+        if bandas is not None:
+            max_normal, max_restringida = bandas
+            self.consigna.setRange(max_normal + 1, max_restringida)
 
     def poner_dispositivos(self, filas: list[dict]) -> None:
         self._vaciar_dispositivos()
@@ -262,6 +312,14 @@ class VistaSolicitudes(QWidget):
         id_dispositivo = self.selector_dispositivo.currentData()
         if tipo is None:
             self.mostrar_error(MENSAJE_TIPO)
+            return
+        if tipo == "accion_restringida":
+            if id_dispositivo is None:
+                self.mostrar_error(MENSAJE_ACTUADOR)
+                return
+            self.accion_restringida_pedida.emit(
+                self.selector_prioridad.currentData(), self.motivo.text(),
+                self.duracion.value(), id_dispositivo, self.consigna.value())
             return
         if id_sector is None:
             self.mostrar_error(MENSAJE_SECTOR)

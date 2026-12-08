@@ -1,9 +1,11 @@
-"""Simulador de lecturas: mete una lectura de cada variable cada pocos segundos.
+"""Simulador de lecturas: mete una lectura de cada variable cada pocos segundos
+y, en la misma vuelta, acerca los actuadores a su consigna.
 
     python simulador.py                   # valores normales, hasta Ctrl+C
     python simulador.py --fuera-de-rango  # una variable se sale de su rango
     python simulador.py --fuego           # el detector de llama marca fuego
     python simulador.py --una-vez         # solo una tanda de lecturas
+    python simulador.py --sin-actuadores  # solo lecturas, los actuadores no se mueven
 """
 
 import argparse
@@ -51,12 +53,18 @@ def generar_lecturas(variables: list[dict], fuera_de_rango: bool = False,
     return lecturas
 
 
+def mover_actuadores() -> None:
+    repositorio.actualizar_actuadores()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Simulador de lecturas de A3I")
     parser.add_argument("--fuera-de-rango", action="store_true",
                         help="cada tanda, una variable fuera de su rango normal")
     parser.add_argument("--fuego", action="store_true", help="el detector de llama marca fuego")
     parser.add_argument("--una-vez", action="store_true", help="solo una tanda y termina")
+    parser.add_argument("--sin-actuadores", action="store_true",
+                        help="solo lecturas, sin mover los actuadores")
     args = parser.parse_args()
 
     try:
@@ -69,12 +77,15 @@ def main() -> int:
                 repositorio.insertar_lectura(id_variable, valor)
             texto = ", ".join(f"{nombre}={valor:g}" for nombre, _, valor in lecturas)
             print(f"{datetime.now():%H:%M:%S} {texto}")
+            if not args.sin_actuadores:
+                mover_actuadores()
             if args.una_vez:
                 return 0
             time.sleep(config.SEGUNDOS_SIMULADOR)
     except ErrorBaseDatos:
         print("No se puede conectar con la BD: revisa el .env (DB_SIMULADOR_PASSWORD "
-              "y DB_SSL_CA) y que MariaDB esté en marcha.", file=sys.stderr)
+              "y DB_SSL_CA), que MariaDB esté en marcha y que has hecho el reset.",
+              file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nSimulador parado.")

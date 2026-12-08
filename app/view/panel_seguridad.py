@@ -41,12 +41,12 @@ class TarjetaActuador(QFrame):
         self.titulo = QLabel(nombre)
         self.titulo.setProperty("tipo", "etiqueta")
         self.estado = QLabel()
-        fila_estado = QHBoxLayout()
-        fila_estado.addWidget(self.estado)
-        fila_estado.addStretch()
+        self.fila_estado = QHBoxLayout()
+        self.fila_estado.addWidget(self.estado)
+        self.fila_estado.addStretch()
 
         self.layout_tarjeta.addWidget(self.titulo)
-        self.layout_tarjeta.addLayout(fila_estado)
+        self.layout_tarjeta.addLayout(self.fila_estado)
 
     def actualizar(self, actuador: dict | None) -> None:
         if actuador is not None:

@@ -15,6 +15,8 @@ class ControladorSolicitudes:
         vista.actualizar_pedido.connect(self.cargar_solicitudes)
         vista.sector_elegido.connect(self.cargar_dispositivos)
         vista.envio_pedido.connect(self.crear)
+        vista.actuadores_pedidos.connect(self.cargar_actuadores)
+        vista.accion_restringida_pedida.connect(self.crear_restringida)
         vista.cancelacion_pedida.connect(self.cancelar)
 
     def cargar(self) -> None:
@@ -42,6 +44,28 @@ class ControladorSolicitudes:
             self.vista.mostrar_error(MENSAJE_SIN_CONEXION)
             return
         self.vista.poner_dispositivos(filas)
+
+    def cargar_actuadores(self) -> None:
+        try:
+            filas = repositorio.actuadores_restringibles(self.id_usuario)
+        except ErrorBaseDatos:
+            self.vista.mostrar_error(MENSAJE_SIN_CONEXION)
+            return
+        self.vista.poner_actuadores(filas)
+
+    def crear_restringida(self, prioridad: str, motivo: str, duracion_min: int,
+                          id_dispositivo: int, consigna: int) -> None:
+        try:
+            repositorio.crear_accion_restringida(self.id_usuario, id_dispositivo, consigna,
+                                                 prioridad, motivo, duracion_min)
+        except ErrorRegla as error:
+            self.vista.mostrar_error(str(error))
+            return
+        except ErrorBaseDatos:
+            self.vista.mostrar_error(MENSAJE_SIN_CONEXION)
+            return
+        self.vista.solicitud_creada()
+        self.cargar_solicitudes()
 
     def crear(self, tipo: str, prioridad: str, motivo: str, id_sector: int,
               duracion_min: int, id_dispositivo: int | None) -> None:

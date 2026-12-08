@@ -28,6 +28,8 @@ Si MariaDB se actualiza y el reset da `Column count of mysql.proc is wrong`, eje
 sudo mariadb --force < tests/sql/pruebas_010.sql
 sudo mariadb --force < tests/sql/pruebas_013.sql
 sudo mariadb --force < tests/sql/pruebas_017.sql
+sudo mariadb --force < tests/sql/pruebas_018.sql
+sudo mariadb --force < tests/sql/pruebas_019.sql
 ```
 
 `--force` sigue tras cada error. Cada inserción marcada con «FALLA» tiene que dar error con el nombre de su restricción.

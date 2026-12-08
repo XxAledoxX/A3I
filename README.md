@@ -49,3 +49,4 @@ Cada rama de tarea lleva su archivo en `tareas/` con el nombre del alumno y la t
    ```
    python simulador.py
    ```
+   Si el simulador no está en marcha, los actuadores no se mueven.

@@ -240,6 +240,24 @@ def crear_solicitud(id_usuario: int, tipo: str, prioridad: str, motivo: str,
     return fila["id_solicitud"]
 
 
+def crear_accion_restringida(id_usuario: int, id_dispositivo: int, consigna: int,
+                             prioridad: str, motivo: str, duracion_min: int) -> int:
+    """Pide poner un actuador en un valor de su banda restringida (RF-058)."""
+    fila = _consultar_uno(
+        "CALL crear_accion_restringida(%s, %s, %s, %s, %s, %s)",
+        (id_usuario, id_dispositivo, consigna, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def actuadores_restringibles(id_usuario: int) -> list[dict]:
+    """Actuadores que puede manejar y tienen bandas, con ellas."""
+    return _consultar_todos(
+        "CALL actuadores_restringibles(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
 def mis_solicitudes(id_usuario: int) -> list[dict]:
     """Solicitudes del usuario, la más nueva primero."""
     return _consultar_todos(
@@ -302,6 +320,14 @@ def iniciar_permiso(id_usuario: int, id_solicitud: int) -> None:
     )
 
 
+def fijar_consigna(id_usuario: int, dispositivo: str, consigna: int) -> None:
+    """Pone la consigna de un actuador; la BD comprueba si se puede."""
+    _ejecutar(
+        "CALL fijar_consigna(%s, %s, %s)", (id_usuario, dispositivo, consigna),
+        _credenciales_perfil(),
+    )
+
+
 def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> None:
     _ejecutar(
         "CALL cerrar_permiso(%s, %s, %s)",
@@ -332,3 +358,8 @@ def insertar_lectura(id_variable: int, valor: float) -> None:
         (id_variable, valor),
         _credenciales_simulador(),
     )
+
+
+def actualizar_actuadores() -> None:
+    """Acerca cada actuador a su consigna lo que avanza en una vuelta del simulador."""
+    _ejecutar("CALL actualizar_actuadores()", (), _credenciales_simulador())

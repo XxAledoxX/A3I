@@ -139,7 +139,9 @@ class PruebasVisibilidad(PruebasBase):
     def test_columnas_de_estado_actuadores(self):
         fila = _llamar("estado_actuadores", self.ids["seguridad1"], "seguridad")[0]
         self.assertEqual(set(fila), {"nombre", "sector", "posicion", "movimiento", "estado",
-                                     "consigna", "velocidad", "max_normal", "max_restringida"})
+                                     "consigna", "velocidad", "max_normal", "max_restringida",
+                                     "fecha_consigna", "espera_restante_s",
+                                     "consigna_autorizada"})
 
     def test_columnas_de_estado_equipos(self):
         fila = _llamar("estado_equipos", self.ids["tech1"], "tech")[0]
