@@ -307,18 +307,45 @@ class Mac(Sistema):
         instalador.ejecutar(["brew", "services", "start", "mariadb"])
 
     def configurar_tls(self, instalador: Instalador) -> None:
-        # Homebrew la arranca con tu usuario: lee los certificados donde están
-        carpeta = Path(self.prefijo) / "etc" / "my.cnf.d"
-        my_cnf = Path(self.prefijo) / "etc" / "my.cnf"
-        if my_cnf.exists() and "my.cnf.d" not in my_cnf.read_text(encoding="utf-8"):
-            print(f"   aviso: {my_cnf} no incluye {carpeta}; añade «!includedir {carpeta}»")
+        etc = Path(self.prefijo) / "etc"
+        carpeta = etc / "my.cnf.d"
+        self.incluir_carpeta(instalador, etc / "my.cnf", carpeta)
+        # macOS no deja al servicio leer Descargas, Documentos ni Escritorio: se copian
+        destino = carpeta / "certificados"
+        print(f"   copia los certificados a {destino}")
         if not instalador.en_seco:
-            carpeta.mkdir(parents=True, exist_ok=True)
-        instalador.escribir(carpeta / NOMBRE_TLS, configuracion_tls(CERTIFICADOS.as_posix()))
+            destino.mkdir(parents=True, exist_ok=True)
+            os.chmod(destino, 0o700)
+            for nombre in ARCHIVOS_CERTIFICADO:
+                shutil.copy2(CERTIFICADOS / nombre, destino / nombre)
+                os.chmod(destino / nombre, 0o600 if nombre.endswith("-key.pem") else 0o644)
+        instalador.escribir(carpeta / NOMBRE_TLS, configuracion_tls(destino.as_posix()))
         instalador.ejecutar(["brew", "services", "restart", "mariadb"])
 
+    def incluir_carpeta(self, instalador: Instalador, my_cnf: Path, carpeta: Path) -> None:
+        """Añade «!includedir <carpeta>» al my.cnf si no lo tiene, con copia en my.cnf.bak."""
+        incluir = f"!includedir {carpeta.as_posix()}"
+        texto = my_cnf.read_text(encoding="utf-8") if my_cnf.exists() else ""
+        if re.search(r"^\s*!includedir\s+\S*my\.cnf\.d/?\s*$", texto, re.MULTILINE):
+            print(f"   {my_cnf} ya incluye {carpeta}")
+            return
+        if not instalador.preguntar(f"{my_cnf} no incluye {carpeta}. ¿Le añado «{incluir}» "
+                                    f"(con copia en {my_cnf.name}.bak)?"):
+            raise ErrorInstalacion(f"Sin «{incluir}» en {my_cnf}, MariaDB no carga el TLS")
+        print(f"   copia {my_cnf} a {my_cnf.name}.bak y le añade «{incluir}»")
+        if instalador.en_seco:
+            return
+        if my_cnf.exists():
+            shutil.copy2(my_cnf, my_cnf.with_name(my_cnf.name + ".bak"))
+        with my_cnf.open("a", encoding="utf-8") as archivo:
+            archivo.write(f"\n{incluir}\n")
+
     def cliente_root(self, instalador: Instalador) -> _OrdenFija:
-        return _OrdenFija(["sudo", "mariadb"])
+        # Homebrew deja entrar sin sudo al usuario que la instaló
+        return _OrdenFija(["mariadb"])
+
+    def entrar_bd(self) -> str:
+        return "mariadb a3i"
 
 
 class _ClienteWindows:
