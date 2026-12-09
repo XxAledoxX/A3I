@@ -30,9 +30,13 @@ class ErrorReset(Exception):
 
 
 def leer_env(ruta: Path) -> dict[str, str]:
+    return leer_env_texto(ruta.read_text(encoding="utf-8"))
+
+
+def leer_env_texto(texto: str) -> dict[str, str]:
     """Clave=valor de cada línea; si una clave se repite, vale la última."""
     valores = {}
-    for linea in ruta.read_text(encoding="utf-8").splitlines():
+    for linea in texto.splitlines():
         clave, igual, valor = linea.partition("=")
         if igual and not clave.lstrip().startswith("#"):
             valores[clave.strip()] = valor.strip("\r")
