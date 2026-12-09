@@ -139,6 +139,25 @@ class PruebasBD(PruebaConTransaccion):
             repositorio.aprobar_solicitud(self.ids["subjefe_cien"], id_solicitud)
         repositorio.aprobar_solicitud(self.ids["jefe_cien"], id_solicitud)
 
+    def test_la_consigna_sale_en_por_aprobar_y_mis_solicitudes(self):
+        restringida = self._pedir(consigna=90)
+        id_sector = next(f["id_sector"] for f in repositorio.sectores(self.ids["cientifico1"])
+                         if f["nombre"] == "cientifico")
+        revision = repositorio.crear_solicitud(
+            self.ids["cientifico1"], "revision", "normal", "Prueba", id_sector, DURACION_MIN,
+            self.actuadores["bomba_agua"])
+
+        mias = {f["id_solicitud"]: f for f in repositorio.mis_solicitudes(self.ids["cientifico1"])}
+        self.assertEqual(mias[restringida]["consigna"], 90)
+        self.assertIsNone(mias[revision]["consigna"])
+
+        pendientes = {f["id_solicitud"]: f for f in repositorio.por_aprobar(self.ids["jefe_cien"])}
+        self.assertEqual(pendientes[restringida]["consigna"], 90)
+        # La revisión del sector científico la decide su jefe de sector
+        jefe_sector = repositorio.buscar_por_login("jefesector_cien")["id_usuario"]
+        pendientes = {f["id_solicitud"]: f for f in repositorio.por_aprobar(jefe_sector)}
+        self.assertIsNone(pendientes[revision]["consigna"])
+
     # Orden
 
     def test_sin_permiso(self):
