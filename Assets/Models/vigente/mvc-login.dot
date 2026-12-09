@@ -1,0 +1,26 @@
+// Flujo del login, pasos 1–7 (RF-012, RF-024)
+// Generar: dot -Tsvg mvc-login.dot -o mvc-login.svg
+digraph login {
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", nodesep=0.4, ranksep=0.45, pad=0.12];
+    node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.1,0.05"];
+    edge  [fontname="DejaVu Sans", fontsize=9, color="#d0021b", fontcolor="#d0021b",
+           arrowsize=0.6, penwidth=1.1];
+
+    ventanas [label=<<B>VentanaLogin · VentanaPrincipal</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">vista</FONT>>];
+    controlador_login [label=<<B>ControladorLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador</FONT>>];
+    autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo · Argon2id</FONT>>];
+    validacion [label=<<B>validacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo</FONT>>];
+    repositorio [label=<<B>repositorio</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo</FONT>>, color="#d0021b", penwidth=1.6];
+    bd [shape=cylinder, style=filled, fillcolor="#f6f1ec", label=<<B>MariaDB</B>>];
+
+    ventanas -> controlador_login [label=" 1 login_pedido"];
+    controlador_login -> autenticacion [label=" 2 autenticar()"];
+    autenticacion -> validacion [label=" 3 login_valido()"];
+    autenticacion -> repositorio [label=" 4 buscar_por_login\l    registrar_fallo\l    conectar_perfil\l"];
+    repositorio -> bd [label=" 5 CALL"];
+    autenticacion -> controlador_login [label=" 6 Usuario\l    o None\l", constraint=false];
+    controlador_login -> ventanas [label=" 7 abrir_ventana_principal\l    mostrar_usuario\l", constraint=false];
+
+    { rank=same; validacion; repositorio; }
+}

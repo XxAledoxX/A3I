@@ -1,56 +1,75 @@
-// Arquitectura aplicación–BD del Sprint 2 (RF-011)
+// Arquitectura aplicación–BD en el Sprint 4 (RF-011, RF-024)
 // Generar: dot -Tsvg arquitectura.dot -o arquitectura.svg
 digraph arquitectura {
-    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", fontsize=10, nodesep=0.35,
-           ranksep=0.45, pad=0.2, compound=true, newrank=true];
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", fontsize=10, nodesep=0.22,
+           ranksep=0.38, pad=0.12, newrank=true];
     node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
-           fillcolor=white, color="#333333", penwidth=1.1, margin="0.12,0.06"];
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.08,0.04"];
     edge  [fontname="DejaVu Sans", fontsize=8, color="#555555", arrowsize=0.6, penwidth=1];
 
     subgraph cluster_app {
-        label=<<B>Aplicación de escritorio</B>  <FONT COLOR="#6b6b6b">PySide6 · MVC · equipo del usuario</FONT>>;
+        label=<<B>Aplicación de escritorio</B><BR/><FONT COLOR="#6b6b6b">PySide6 · MVC · equipo del usuario</FONT>>;
         labeljust=l; style="dashed,rounded"; color="#777777"; fontsize=9;
         vista [label=<<B>Vista + Controlador</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">view/ · controller/</FONT>>];
-        autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">Argon2id</FONT>>];
+        autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">Argon2id: login y<BR/>acciones críticas</FONT>>];
+        config [label=<<B>config.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">.env · DB_SSL_CA</FONT>>, fillcolor="#f6f1ec"];
         repositorio [label=<<B>repositorio.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">único módulo con SQL</FONT>>,
                      color="#d0021b", penwidth=1.8];
-        config [label=<<B>config.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">.env · DB_SSL_CA</FONT>>, fillcolor="#f6f1ec"];
     }
 
     subgraph cluster_sim {
         label=<<B>Herramienta aparte</B>>; labeljust=l; style="dashed,rounded"; color="#777777"; fontsize=9;
-        simulador [label=<<B>simulador.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">una lectura de cada variable cada 5 s</FONT>>];
+        simulador [label=<<B>simulador.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">cada 5 s: lecturas<BR/>y mueve actuadores<BR/>(--sin-actuadores)</FONT>>];
     }
+
+    root [label=<<B>root</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">scripts 001–024</FONT>>, style="rounded,dashed"];
 
     subgraph cluster_bd {
-        label=<<B>MariaDB</B>  <FONT COLOR="#6b6b6b">TLS con CA propia · REQUIRE SSL (008)</FONT>>;
+        label=<<B>MariaDB</B><BR/><FONT COLOR="#6b6b6b">TLS con CA propia · REQUIRE SSL (008)</FONT>>;
         labeljust=l; style="rounded"; color="#d0021b"; penwidth=1.4; fontsize=9;
-        procedimientos [label=<<B>Procedimientos (007)</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">login: buscar_usuario, actualizar_intentos,<BR/>registrar_fallo, actualizar_hash<BR/>datos: ultimas_lecturas, estado_actuadores,<BR/>estado_equipos</FONT>>,
+        procedimientos [label=<<B>Procedimientos (007–019)</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">login · panel · histórico · alertas<BR/>notificaciones · solicitudes y permisos<BR/>actuadores · actualizar_actuadores</FONT>>,
                         fillcolor="#f6f1ec"];
-        a3i [shape=cylinder, style=filled, fillcolor="#f6f1ec",
-             label=<<B>a3i</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">sector, usuario, dispositivo,<BR/>sensor, actuador, variable</FONT>>];
+        trigger [label=<<B>Triggers de lectura</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">validar_lectura (007)<BR/>detectar_alerta (011)</FONT>>, fillcolor="#f6f1ec"];
+        trigger_bloqueo [label=<<B>notificar_bloqueo</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">(012) aviso al<BR/>bloquear una cuenta</FONT>>, fillcolor="#f6f1ec"];
+        trigger_registro [label=<<B>Triggers del registro</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">(024) ni UPDATE<BR/>ni DELETE</FONT>>, fillcolor="#f6f1ec"];
         lecturas [shape=cylinder, style=filled, fillcolor="#f6f1ec",
                   label=<<B>a3i_lecturas</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">lectura</FONT>>];
-        trigger [label=<<B>validar_lectura</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">trigger (007): rechaza<BR/>valores imposibles</FONT>>, fillcolor="#f6f1ec"];
+        a3i [shape=cylinder, style=filled, fillcolor="#f6f1ec",
+             label=<<B>a3i</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">usuarios y sectores<BR/>planta · solicitudes<BR/>alertas · notificaciones</FONT>>];
+        auditoria [shape=cylinder, style=filled, fillcolor="#f6f1ec",
+                   label=<<B>a3i_auditoria</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">registro · sin<BR/>permisos de la app</FONT>>];
     }
 
-    root [label=<<B>root</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">solo scripts de db/</FONT>>, style="rounded,dashed"];
-
-    vista -> autenticacion [label="autenticar()"];
+    // Aplicación
+    vista -> autenticacion [label="autenticar()\ncomprobar_\ncontrasena()"];
+    vista -> config [style=invis];
     autenticacion -> repositorio;
-    vista -> repositorio [label="datos_panel()"];
+    vista -> repositorio [label="datos y\nacciones"];
     config -> repositorio [style=dotted, arrowhead=none];
-    simulador -> repositorio [label="variables_simulador()\ninsertar_lectura()"];
+    simulador -> repositorio [label="lecturas y\nactuadores", style=dashed];
+    simulador -> root [style=invis];
+    repositorio -> root [style=invis];
 
-    repositorio -> procedimientos [label=<CALL · TLS<BR/>a3i_login / a3i_&lt;perfil&gt;>, color="#d0021b", fontcolor="#d0021b"];
-    repositorio -> a3i [label=<SELECT variable<BR/>a3i_simulador>, style=dashed];
+    // Hacia la BD
+    repositorio -> procedimientos [label=<CALL por TLS<BR/>a3i_login<BR/>a3i_&lt;perfil&gt;<BR/>a3i_simulador>, color="#d0021b", fontcolor="#d0021b"];
     repositorio -> trigger [label=<INSERT lectura<BR/>a3i_simulador>, style=dashed];
-    procedimientos -> a3i;
-    procedimientos -> lecturas;
-    trigger -> lecturas;
-    root -> a3i [style=dotted, label="001–008"];
+    repositorio -> a3i [xlabel=<SELECT variable<BR/>a3i_simulador>, style=dashed];
+    root -> procedimientos [style=dotted, label="crea BD, tablas\ny procedimientos"];
 
-    { rank=same; procedimientos; trigger; root; }
-    { rank=same; a3i; lecturas; }
+    // Dentro de MariaDB: procedimientos, debajo los triggers y debajo las BD
+    procedimientos -> trigger_bloqueo [style=invis];
+    procedimientos -> trigger_registro [style=invis];
+    procedimientos -> lecturas;
+    procedimientos -> a3i;
+    trigger -> lecturas;
+    trigger -> a3i [label="alerta", fontsize=7];
+    trigger_bloqueo -> a3i [label="notificacion", fontsize=7];
+    trigger_registro -> auditoria;
+
     { rank=same; vista; simulador; }
+    { rank=same; repositorio; root; }
+    { rank=same; trigger; trigger_bloqueo; trigger_registro; }
+    { rank=same; lecturas; a3i; auditoria; }
+    trigger -> trigger_bloqueo -> trigger_registro [style=invis];
+    lecturas -> a3i -> auditoria [style=invis];
 }
