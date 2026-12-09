@@ -2,9 +2,9 @@
 // Generar: typst compile diccionario-dominios.typ Diccionario-dominios.pdf
 #import "plantilla-modelos.typ": *
 
-#show: documento.with(cabecera: "Proyecto de Ingeniería I · RF-001 · RF-006 · RF-025 · RF-038 · RF-046 · RF-074 · RF-075 · RF-076 · RF-077 · RF-078", titulo: "Diccionario de dominios")
+#show: documento.with(cabecera: "Proyecto de Ingeniería I · RF-001 · RF-006 · RF-025 · RF-038 · RF-046 · RF-058 · RF-074 · RF-075 · RF-076 · RF-077 · RF-078 · RF-087", titulo: "Diccionario de dominios")
 
-Valores permitidos para los datos del usuario, del sector, de los dispositivos, de las alertas, de las solicitudes y de las notificaciones. El *valor interno* es el que se guarda en la base de datos y se usa en el código; la *etiqueta* es lo que se muestra en pantalla. La traducción la hacen las vistas de `app/view/`: `VentanaPrincipal` (`ETIQUETAS_PERFIL` y `ETIQUETAS_RANGO`) y cada vista con las suyas, como `vista_solicitudes.py` (`ETIQUETAS_TIPO`, `ETIQUETAS_ESTADO` y `ETIQUETAS_FASE`).
+Valores permitidos para los datos del usuario, del sector, de los dispositivos, de las alertas, de las solicitudes, de las notificaciones y del registro de auditoría. El *valor interno* es el que se guarda en la base de datos y se usa en el código; la *etiqueta* es lo que se muestra en pantalla. La traducción la hacen las vistas de `app/view/`: `VentanaPrincipal` (`ETIQUETAS_PERFIL` y `ETIQUETAS_RANGO`) y cada vista con las suyas, como `vista_solicitudes.py` (`ETIQUETAS_TIPO`, `ETIQUETAS_ESTADO` y `ETIQUETAS_FASE`).
 
 == 1. Perfil
 #origen("usuario.perfil, sector.perfil (ENUM)", "perfil: str")
@@ -144,7 +144,7 @@ Segundos entre dos lecturas del sensor. `NOT NULL`, `DEFAULT 5`.
 
 == 15. Motivo de devolución
 #origen("alerta.motivo_devolucion (VARCHAR(255))", false)
-NULL. Por qué el jefe devuelve la alerta a `en_curso`. Obligatorio al devolver. Se sobrescribe en cada devolución; la historia la guarda la auditoría del Sprint 4 (OE-11).
+NULL. Por qué el jefe devuelve la alerta a `en_curso`. Obligatorio al devolver. Se sobrescribe en cada devolución.
 
 == 16. Lecturas de la alerta
 #origen("alerta.id_lectura, alerta.id_lectura_alarma (BIGINT, sin FK)", false)
@@ -158,14 +158,14 @@ Las dos apuntan a `a3i_lecturas.lectura` *sin FK*. Una FK de `a3i.alerta` a `a3i
   ("cambio_equipo", "Cambio en un equipo", "Cambiar o sustituir un dispositivo. Solo Tech."),
   ("mantenimiento", "Mantenimiento", "Poner un dispositivo en mantenimiento. Solo Tech."),
   ("revision", "Revisión", "Revisar un dispositivo. Todos los perfiles."),
-  ("accion_restringida", "Acción restringida", "Acción técnica restringida. Sprint 4."),
+  ("accion_restringida", "Acción restringida", "Poner un actuador en un valor de su banda restringida (RF-058). Solo Científicos."),
   ("alta_usuario", "Alta de usuario", "Sprint 4."),
   ("baja_usuario", "Baja de usuario", "Sprint 4."),
   ("modificacion_usuario", "Modificación de usuario", "Sprint 4."),
   ("cambio_nivel", "Cambio de nivel", "Sprint 4."),
   ("acceso_sector", "Acceso a un sector", "Entrar en otro sector. Todos los perfiles. No lleva dispositivo."),
 )
-#nota[Obligatorio. En el Sprint 3, Tech pide `cambio_equipo`, `mantenimiento`, `revision` y `acceso_sector`; Científicos y Seguridad, `revision` y `acceso_sector`. Lo comprueba `crear_solicitud` (`db/013`). `acceso_sector` no vale para el sector propio.]
+#nota[Obligatorio. En el Sprint 3, Tech pide `cambio_equipo`, `mantenimiento`, `revision` y `acceso_sector`; Científicos y Seguridad, `revision` y `acceso_sector`. Lo comprueba `crear_solicitud` (`db/013`). Científicos también pide `accion_restringida` con `crear_accion_restringida` (`db/019`). `acceso_sector` no vale para el sector propio.]
 
 == 18. Prioridad
 #origen("solicitud.prioridad (ENUM)", false)
@@ -200,6 +200,10 @@ Las dos apuntan a `a3i_lecturas.lectura` *sin FK*. Una FK de `a3i.alerta` a `a3i
 #origen("objetivo_solicitud.id_dispositivo, objetivo_solicitud.id_usuario (INT, FK)", false)
 Como mucho un objetivo por solicitud (`uq_objetivo_solicitud`). Es un dispositivo o un usuario, nunca los dos (`ck_objetivo_uno`). En el Sprint 3 solo hay dispositivos: lo llevan todos los tipos menos `acceso_sector`, y tiene que ser del sector de la solicitud. `fecha_uso` se rellena al iniciar el permiso.
 
+#origen("objetivo_solicitud.consigna (TINYINT UNSIGNED), objetivo_solicitud.fecha_orden (DATETIME)", false)
+- `consigna`: NULL salvo en la acción restringida (RF-058). Es el valor autorizado para el actuador, de 0 a 100, y solo con un dispositivo (`ck_objetivo_consigna`). `crear_accion_restringida` solo la acepta dentro de la banda restringida.
+- `fecha_orden`: NULL mientras el permiso no se ha usado. Cuándo `fijar_consigna` dio la orden con él; solo hay una. Solo con consigna (`ck_objetivo_orden`).
+
 == 22. Duración, motivo y justificación de cierre
 #origen("solicitud.duracion_min (SMALLINT UNSIGNED), solicitud.motivo (VARCHAR(255)), solicitud.justificacion_cierre (TEXT)", false)
 - `duracion_min`: obligatoria. Minutos que dura el permiso una vez iniciado. De 1 a `duracion_max_min` (480). `CHECK (duracion_min > 0)`; el máximo lo comprueba `crear_solicitud`.
@@ -233,3 +237,21 @@ Como mucho un objetivo por solicitud (`uq_objetivo_solicitud`). Es un dispositiv
   ("bloqueo_cuenta", "—", [Se ha bloqueado una cuenta. La crea un trigger (`db/012`).]),
 )
 #nota[`tipo` obligatorio. `leida`: `NOT NULL`, `DEFAULT FALSE`; pasa a `TRUE` cuando el destinatario la marca como leída.]
+
+== 26. Registro de auditoría (RF-087)
+#origen("a3i_auditoria.registro (BD aparte)", false)
+Las filas no se pueden cambiar ni borrar: los triggers `registro_sin_cambios` y `registro_sin_borrados` rechazan cualquier UPDATE o DELETE, también de root. Ningún usuario de BD de la app tiene permisos en esta BD.
+#tabla(
+  columnas: (1fr, 1.2fr, 2.2fr),
+  cabeceras: ("Columna", "Tipo", "Descripción"),
+  ("id_registro", "BIGINT UNSIGNED", [PK, `AUTO_INCREMENT`.]),
+  ("fecha", "DATETIME(3)", [`NOT NULL`, `DEFAULT CURRENT_TIMESTAMP(3)`: con milisegundos.]),
+  ("id_usuario", "INT", [NULL. Quién hizo la acción. *Sin FK* a `a3i.usuario`, para poder apuntar intentos de cuentas que no existen.]),
+  ("login", "VARCHAR(30)", [NULL. Copia del login, para que la fila se entienda aunque la cuenta cambie.]),
+  ("perfil", "ENUM", [NULL. Copia del perfil: `cientificos`, `seguridad` o `tech` (sección 1).]),
+  ("accion", "VARCHAR(40)", [Obligatoria y no vacía (`ck_registro_accion`). La primera fila, de `db/024`, es `crear_registro`.]),
+  ("objeto", "VARCHAR(30)", [NULL. Sobre qué se hizo la acción.]),
+  ("id_objeto", "INT", [NULL. Id de ese objeto; si lo hay, `objeto` es obligatorio (`ck_registro_objeto`).]),
+  ("detalle", "VARCHAR(500)", [NULL. Texto libre.]),
+)
+#nota[Índices `ix_registro_fecha (fecha)` e `ix_registro_usuario (id_usuario, fecha)`. Los triggers no paran un DROP o un TRUNCATE de root. Se crea en `db/024`.]
