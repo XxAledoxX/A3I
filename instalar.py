@@ -2,7 +2,7 @@
 
 Lo lanzan instalar.sh (Arch y Mac) e instalar.bat (Windows) con Python 3.14. En orden:
 MariaDB, .venv con requirements.txt, .env, certificados, TLS en MariaDB, reset de la BD,
-pruebas y un resumen. Pregunta antes de instalar nada.
+conexión como la app, pruebas y un resumen. Pregunta antes de instalar nada.
 
     python3.14 instalar.py [--en-seco] [--nuevo] [--mostrar-claves]
 
@@ -34,6 +34,17 @@ CERTIFICADOS = RAIZ / "db" / "certificados"
 ARCHIVOS_CERTIFICADO = ("ca.pem", "servidor.pem", "servidor-key.pem")
 NOMBRE_TLS = "a3i-tls.cnf"
 VERSION_TLS = "TLSv1.2,TLSv1.3"
+
+# Se lanza con el Python del .venv (el que tiene PyMySQL): conecta como a3i_login con
+# la misma función, el mismo TLS y el mismo ca.pem del .env que la app
+CODIGO_CONEXION = ("from app.model import repositorio\n"
+                   "repositorio._conectar(*repositorio._credenciales_login()).close()\n")
+MENSAJE_TLS = (
+    "La app no puede conectar con la BD (a3i_login con TLS): es un problema de TLS. Revisa "
+    "que MariaDB haya cargado {tls} (SHOW VARIABLES LIKE 'have_ssl' tiene que dar YES), que "
+    "DB_SSL_CA del .env apunte al ca.pem de db/certificados y que MariaDB use los "
+    "certificados copiados de esa misma carpeta (si no, lanza el instalador con --nuevo)."
+)
 
 AVISO_CLAVES = ("Aviso: se enseñan solo para depurar en un equipo de pruebas; "
                 "en una instalación real las contraseñas no se muestran.")
@@ -82,6 +93,19 @@ def texto_env(actual: str | None, plantilla: str, nuevo: bool) -> tuple[str, lis
     if "DB_SSL_CA" not in presentes:
         resultado.append("DB_SSL_CA=db/certificados/ca.pem")
     return "\n".join(resultado) + "\n", generadas
+
+
+def resultado_pruebas(codigo: int, salida: str) -> str:
+    """Lo que dice el resumen de las pruebas, a partir de la salida de unittest."""
+    if codigo != 0:
+        return "con fallos (mira arriba)"
+    saltadas = re.search(r"skipped=(\d+)", salida)
+    if saltadas:
+        numero = int(saltadas.group(1))
+        texto = "1 prueba saltada" if numero == 1 else f"{numero} pruebas saltadas"
+        return (f"{texto}: es señal de que no conectan con la BD "
+                "(revisa MariaDB, el .env y los certificados)")
+    return "todas bien"
 
 
 class Instalador:
@@ -142,6 +166,8 @@ class Instalador:
         sistema.configurar_tls(self)
         self.titulo("Base de datos (reset)")
         self.resetear(sistema)
+        self.titulo("Conexión como la app (a3i_login con TLS)")
+        self.comprobar_conexion(sistema)
         self.titulo("Pruebas")
         self.probar(sistema)
         self.resumen(sistema)
@@ -189,13 +215,28 @@ class Instalador:
             if codigo != 0:
                 raise ErrorInstalacion("El reset de la BD ha fallado (mira el mensaje de arriba)")
 
+    def comprobar_conexion(self, sistema: "Sistema") -> None:
+        orden = [str(sistema.python_venv()), "-c", CODIGO_CONEXION]
+        print(f"   $ {orden[0]} -c (conecta con app/model/repositorio.py)")
+        if self.en_seco:
+            return
+        resultado = subprocess.run(orden, cwd=RAIZ, capture_output=True, text=True)
+        if resultado.returncode != 0:
+            lineas = resultado.stderr.strip().splitlines()
+            if lineas:
+                print(f"   error: {lineas[-1]}")
+            raise ErrorInstalacion(MENSAJE_TLS.format(tls=NOMBRE_TLS))
+        print("   conecta bien")
+
     def probar(self, sistema: "Sistema") -> None:
         orden = [str(sistema.python_venv()), "-m", "unittest", "-q"]
         print(f"   $ {shlex.join(orden)}")
         if self.en_seco:
             return
-        codigo = subprocess.run(orden, cwd=RAIZ).returncode
-        self.resultado_pruebas = "todas bien" if codigo == 0 else "con fallos (mira arriba)"
+        # unittest escribe el resultado en stderr: se recoge para contar las saltadas
+        resultado = subprocess.run(orden, cwd=RAIZ, stderr=subprocess.PIPE, text=True)
+        sys.stderr.write(resultado.stderr)
+        self.resultado_pruebas = resultado_pruebas(resultado.returncode, resultado.stderr)
 
     def resumen(self, sistema: "Sistema") -> None:
         print("\nResumen")

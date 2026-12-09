@@ -186,10 +186,12 @@ class PruebasInstalador(_Instalacion):
                        "probar", "resumen"):
             mock.patch.object(instalador, metodo,
                               side_effect=lambda *_, m=metodo: pasos.append(m)).start()
+        mock.patch.object(instalador, "comprobar_conexion",
+                          side_effect=lambda *_: pasos.append("comprobar_conexion")).start()
         self._salida(instalador.instalar, sistema)
         self.assertEqual(pasos, ["mariadb", "preparar_venv", "preparar_env",
-                                 "preparar_certificados", "tls", "resetear", "probar",
-                                 "resumen"])
+                                 "preparar_certificados", "tls", "resetear",
+                                 "comprobar_conexion", "probar", "resumen"])
 
     def test_en_seco_no_cambia_nada(self):
         instalador = instalar.Instalador(en_seco=True, nuevo=True)
@@ -310,6 +312,158 @@ class PruebasWindows(_Instalacion):
             self.windows.cliente_root(instalador)
             self.windows.cliente_root(instalador)
         pedir.assert_called_once()
+
+
+class PruebasMac(_Instalacion):
+    """Homebrew simulado: el prefijo es una carpeta temporal con su etc/my.cnf."""
+
+    def setUp(self):
+        super().setUp()
+        self.prefijo = _carpeta(self, "homebrew")
+        (self.prefijo / "etc").mkdir()
+        self.my_cnf = self.prefijo / "etc" / "my.cnf"
+        self.carpeta = self.prefijo / "etc" / "my.cnf.d"
+        brew_prefix = subprocess.CompletedProcess([], 0, f"{self.prefijo}\n", "")
+        with mock.patch.object(instalar.shutil, "which", return_value="/opt/homebrew/bin/brew"), \
+                mock.patch.object(instalar.subprocess, "run", return_value=brew_prefix):
+            self.mac = instalar.Mac()
+        certificados.generar(self.certificados)
+        self.instalador = instalar.Instalador()
+        mock.patch.object(self.instalador, "ejecutar").start()
+        self.preguntar = mock.patch.object(self.instalador, "preguntar", return_value=True).start()
+
+    def _configurar(self, veces: int = 1) -> None:
+        for _ in range(veces):
+            self._salida(self.mac.configurar_tls, self.instalador)
+
+    def test_anade_includedir_una_vez_con_copia(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        self._configurar(2)
+        incluir = f"!includedir {self.carpeta.as_posix()}"
+        self.assertEqual(self.my_cnf.read_text(encoding="utf-8").count(incluir), 1)
+        self.assertEqual((self.prefijo / "etc" / "my.cnf.bak").read_text(encoding="utf-8"),
+                         "[client-server]\n")
+        self.preguntar.assert_called_once()
+
+    def test_ya_incluida_no_pregunta_ni_copia(self):
+        texto = f"[client-server]\n!includedir {self.carpeta.as_posix()}/\n"
+        self.my_cnf.write_text(texto, encoding="utf-8")
+        self._configurar()
+        self.preguntar.assert_not_called()
+        self.assertEqual(self.my_cnf.read_text(encoding="utf-8"), texto)
+        self.assertFalse((self.prefijo / "etc" / "my.cnf.bak").exists())
+
+    def test_si_dice_que_no_se_para_sin_tocar_nada(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        self.preguntar.return_value = False
+        with self.assertRaises(instalar.ErrorInstalacion):
+            self._configurar()
+        self.assertEqual(self.my_cnf.read_text(encoding="utf-8"), "[client-server]\n")
+        self.assertFalse(self.carpeta.exists())
+
+    def test_certificados_copiados_fuera_de_la_carpeta_personal(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        self._configurar()
+        destino = self.carpeta / "certificados"
+        for nombre in instalar.ARCHIVOS_CERTIFICADO:
+            self.assertEqual((destino / nombre).read_bytes(),
+                             (self.certificados / nombre).read_bytes())
+        tls = (self.carpeta / instalar.NOMBRE_TLS).read_text(encoding="utf-8")
+        self.assertIn(f"ssl_key = {destino.as_posix()}/servidor-key.pem", tls)
+        self.assertNotIn(self.certificados.as_posix(), tls)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows no usa los permisos de Unix")
+    def test_la_clave_solo_para_su_dueno(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        self._configurar()
+        destino = self.carpeta / "certificados"
+        self.assertEqual((destino / "servidor-key.pem").stat().st_mode & 0o777, 0o600)
+        self.assertEqual((destino / "ca.pem").stat().st_mode & 0o777, 0o644)
+
+    def test_en_seco_no_cambia_nada(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        self._salida(self.mac.configurar_tls, instalar.Instalador(en_seco=True))
+        self.assertEqual(self.my_cnf.read_text(encoding="utf-8"), "[client-server]\n")
+        self.assertFalse(self.carpeta.exists())
+
+    def test_root_sin_sudo(self):
+        with self.mac.cliente_root(self.instalador) as orden:
+            self.assertEqual(orden, ["mariadb"])
+        resumen = self._salida(instalar.Instalador().resumen, self.mac)
+        self.assertIn("Entrar a la BD para depurar: mariadb a3i", resumen)
+        self.assertNotIn("sudo", resumen)
+
+
+class PruebasConexionApp(_Instalacion):
+    """La conexión como la app se simula: no se conecta a MariaDB."""
+
+    def _comprobar(self, resultado: subprocess.CompletedProcess,
+                   en_seco: bool = False) -> tuple[str, mock.Mock]:
+        with mock.patch.object(instalar.subprocess, "run", return_value=resultado) as run:
+            salida = self._salida(instalar.Instalador(en_seco=en_seco).comprobar_conexion,
+                                  instalar.Arch())
+        return salida, run
+
+    def test_conecta_como_la_app(self):
+        salida, run = self._comprobar(subprocess.CompletedProcess([], 0, "", ""))
+        orden = run.call_args.args[0]
+        self.assertEqual(orden[:2], [str(instalar.Arch().python_venv()), "-c"])
+        self.assertIn("repositorio._conectar(*repositorio._credenciales_login())", orden[2])
+        self.assertEqual(run.call_args.kwargs["cwd"], instalar.RAIZ)
+        self.assertIn("conecta bien", salida)
+
+    def test_si_falla_para_y_dice_que_es_tls(self):
+        error = "pymysql.err.OperationalError: (2026, 'SSL connection error')"
+        with self.assertRaises(instalar.ErrorInstalacion) as fallo:
+            self._comprobar(subprocess.CompletedProcess([], 1, "", f"Traceback\n{error}\n"))
+        self.assertIn("problema de TLS", str(fallo.exception))
+        self.assertIn("DB_SSL_CA", str(fallo.exception))
+        self.assertIn(instalar.NOMBRE_TLS, str(fallo.exception))
+
+    def test_ensena_el_error(self):
+        error = "pymysql.err.OperationalError: (2026, 'SSL connection error')"
+        fallo = subprocess.CompletedProcess([], 1, "", f"Traceback\n{error}\n")
+        texto = io.StringIO()
+        with redirect_stdout(texto), self.assertRaises(instalar.ErrorInstalacion), \
+                mock.patch.object(instalar.subprocess, "run", return_value=fallo):
+            instalar.Instalador().comprobar_conexion(instalar.Arch())
+        self.assertIn(f"error: {error}", texto.getvalue())
+
+    def test_en_seco_no_conecta(self):
+        _, run = self._comprobar(subprocess.CompletedProcess([], 1, "", ""), en_seco=True)
+        run.assert_not_called()
+
+
+class PruebasResumenPruebas(_Instalacion):
+
+    def test_resultado(self):
+        casos = [
+            (0, "Ran 10 tests\n\nOK\n", "todas bien"),
+            (0, "OK (expected failures=1)\n", "todas bien"),
+            (1, "FAILED (failures=2, skipped=3)\n", "con fallos (mira arriba)"),
+        ]
+        for codigo, salida, esperado in casos:
+            with self.subTest(salida=salida):
+                self.assertEqual(instalar.resultado_pruebas(codigo, salida), esperado)
+
+    def test_saltadas_no_es_todas_bien(self):
+        for salida, numero in (("OK (skipped=250)\n", "250 pruebas saltadas"),
+                               ("OK (skipped=1, expected failures=1)\n", "1 prueba saltada")):
+            with self.subTest(salida=salida):
+                texto = instalar.resultado_pruebas(0, salida)
+                self.assertTrue(texto.startswith(numero))
+                self.assertIn("no conectan con la BD", texto)
+                self.assertNotIn("todas bien", texto)
+
+    def test_el_resumen_cuenta_las_saltadas(self):
+        instalador = instalar.Instalador()
+        salida_unittest = subprocess.CompletedProcess(
+            [], 0, None, "Ran 582 tests\n\nOK (skipped=250)\n")
+        with mock.patch.object(instalar.subprocess, "run", return_value=salida_unittest), \
+                mock.patch("sys.stderr", io.StringIO()):
+            self._salida(instalador.probar, instalar.Arch())
+        resumen = self._salida(instalador.resumen, instalar.Arch())
+        self.assertIn("Pruebas: 250 pruebas saltadas", resumen)
 
 
 @unittest.skipIf(sys.platform == "win32", "Se prueba con pgrep y ps")
