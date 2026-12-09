@@ -3,8 +3,8 @@
 -- hacer SELECT en la tabla. Cada consulta queda apuntada en el propio registro
 --   Científicos: lo que hacen, las consignas, el estado de los dispositivos y las
 --                solicitudes de su perfil (también las que han aprobado)
---   Seguridad:   lo que hacen y los accesos (barrera, cámara, logins fallidos y
---                acceso_sector); jefes y subjefes, además, las cuentas y los niveles
+--   Seguridad:   lo que hacen y los accesos (barrera, cámara, logins fallidos,
+--                alarmas de acceso y acceso_sector); jefes y subjefes, además, las cuentas y los niveles
 --   Tech:        lo que hacen y las solicitudes de su perfil
 
 SET NAMES utf8mb4;
@@ -28,7 +28,7 @@ BEGIN
                     OR sol.perfil = 'cientificos'))
            OR (v_perfil = 'seguridad'
                AND (r.accion IN ('abrir_barrera', 'cerrar_barrera', 'mover_camara',
-                                 'login_fallido')
+                                 'login_fallido', 'alarma_acceso', 'atender_alarma_acceso')
                     OR s.tipo = 'acceso_sector'
                     OR (v_rango IN ('jefe_perfil', 'subjefe_perfil')
                         AND r.accion IN ('bloquear_cuenta', 'activar_cuenta',

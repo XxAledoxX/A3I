@@ -32,6 +32,7 @@ sudo mariadb --force < tests/sql/pruebas_018.sql
 sudo mariadb --force < tests/sql/pruebas_019.sql
 sudo mariadb --force < tests/sql/pruebas_024.sql
 sudo mariadb < tests/sql/pruebas_025.sql
+sudo mariadb --force < tests/sql/pruebas_027.sql
 ```
 
 `--force` sigue tras cada error. Cada inserción marcada con «FALLA» tiene que dar error con el nombre de su restricción.
@@ -46,6 +47,7 @@ La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_a
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `alertas_usuario`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
 | `a3i_seguridad` | Además, la barrera y la cámara (`db/023_barreras_camaras.sql`) | `accesos_autorizados`, `abrir_barrera`, `cerrar_barrera`, `estado_camara`, `mover_camara` |
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | El registro de auditoría (`db/026_consulta_registro.sql`) | `a3i_auditoria.consultar_registro` |
+| `a3i_seguridad` | Además, las alarmas de acceso (`db/027_alarmas_acceso.sql`) | `alarmas_acceso`, `atender_alarma_acceso` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Nada: solo `SELECT` en `variable` e `INSERT` en `lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.

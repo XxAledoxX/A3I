@@ -42,6 +42,8 @@ ETIQUETAS_ACCION = {
     "desactivar_cuenta": "Desactivar una cuenta",
     "cambiar_nivel": "Cambio de nivel o rango",
     "consultar_registro": "Consultar el registro",
+    "alarma_acceso": "Alarma de acceso",
+    "atender_alarma_acceso": "Atender una alarma de acceso",
 }
 COLUMNAS = ["Fecha y hora", "Usuario", "Perfil", "Acción", "Detalle"]
 DIAS_POR_DEFECTO = 7
