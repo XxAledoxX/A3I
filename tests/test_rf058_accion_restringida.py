@@ -10,6 +10,7 @@ Las de la vista no usan BD y van con Qt sin pantalla.
 
 import os
 import unittest
+from datetime import datetime
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -28,7 +29,8 @@ from app.view.vista_actuadores import (
     VistaActuadores,
     banda_con_permiso,
 )
-from app.view.vista_solicitudes import MENSAJE_ACTUADOR, VistaSolicitudes
+from app.view.vista_por_aprobar import VistaPorAprobar
+from app.view.vista_solicitudes import MENSAJE_ACTUADOR, VistaSolicitudes, texto_dispositivo
 from tests.bd import PruebaConTransaccion, hay_bd
 
 app = QApplication.instance() or QApplication([])
@@ -417,6 +419,38 @@ class PruebasFormulario(unittest.TestCase):
         self.assertTrue(self.vista.selector_sector.isEnabled())
         self.assertFalse(self.vista.consigna.isVisible())
         self.assertEqual(self.vista.selector_dispositivo.count(), 1)
+
+
+class PruebasConsignaVisible(unittest.TestCase):
+    """Quien aprueba y quien pide ven la consigna en la columna Dispositivo."""
+
+    FILA = {"id_solicitud": 1, "tipo": "accion_restringida", "prioridad": "normal",
+            "estado": "pendiente", "fase": None, "solicitante": "Lucía Herrera",
+            "sector": "cientifico", "dispositivo": "bomba_agua", "consigna": 90,
+            "motivo": "Prueba", "duracion_min": 30, "aprobaciones": 0,
+            "fecha_creacion": datetime(2026, 12, 9, 10, 0)}
+
+    def test_texto_dispositivo(self):
+        casos = [
+            (("bomba_agua", 90), "Bomba de agua · 90 %"),
+            (("bomba_agua", None), "Bomba de agua"),
+            ((None, None), "—"),
+        ]
+        for entrada, esperado in casos:
+            with self.subTest(entrada=entrada):
+                self.assertEqual(texto_dispositivo(*entrada), esperado)
+
+    def test_por_aprobar_ensena_la_consigna(self):
+        vista = VistaPorAprobar("Por aprobar")
+        self.addCleanup(_borrar, vista)
+        vista.mostrar_solicitudes([self.FILA])
+        self.assertEqual(vista.tabla.item(0, 5).text(), "Bomba de agua · 90 %")
+
+    def test_mis_solicitudes_ensena_la_consigna(self):
+        vista = VistaSolicitudes("Mis solicitudes", "cientificos")
+        self.addCleanup(_borrar, vista)
+        vista.mostrar_solicitudes([self.FILA])
+        self.assertEqual(vista.tabla.item(0, 2).text(), "Bomba de agua · 90 %")
 
 
 if __name__ == "__main__":
