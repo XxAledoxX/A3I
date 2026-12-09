@@ -255,7 +255,9 @@ class PruebasPermisosBD(PruebasBase):
                     # Los de PUBLIC son de la instalación de MariaDB, no de la app
                     if permiso.endswith("TO PUBLIC"):
                         continue
-                    self.assertRegex(permiso, r"^GRANT EXECUTE ON PROCEDURE `a3i`\.")
+                    # En la auditoría solo pueden consultar su parte del registro (RF-089)
+                    self.assertRegex(permiso, r"^GRANT EXECUTE ON PROCEDURE (`a3i`\.|"
+                                              r"`a3i_auditoria`\.`consultar_registro` )")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
 from app.view.vista_permisos import VistaPermisos
 from app.view.vista_por_aprobar import VistaPorAprobar
+from app.view.vista_registro import VistaRegistro
 from app.view.vista_solicitudes import VistaSolicitudes
 
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
@@ -123,6 +124,7 @@ class VentanaPrincipal(QMainWindow):
         self.por_aprobar: VistaPorAprobar | None = None
         self.permisos: VistaPermisos | None = None
         self.alertas: VistaAlertas | None = None
+        self.registro: VistaRegistro | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
         cuerpo.addWidget(self.paginas, 1)
@@ -260,6 +262,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo == SECCION_ALERTAS:
             self.alertas = VistaAlertas(titulo)
             return self.alertas
+        if titulo == "Registro":
+            self.registro = VistaRegistro(titulo)
+            return self.registro
 
         # El resto de secciones, de momento, son páginas vacías
         pagina = QWidget()
