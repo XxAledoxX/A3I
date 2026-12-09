@@ -3,12 +3,19 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
+    QMessageBox,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -38,14 +45,34 @@ ETIQUETAS_TIPO = {"aviso": "Aviso", "alarma": "Alarma"}
 # Cuánto tiempo atrás se ven las resueltas
 PERIODOS_DONE = [("Últimas 24 h", 24), ("Últimos 7 días", 24 * 7), ("Últimos 30 días", 24 * 30)]
 
-# Botones de cada estado. Se gestionan en el Sprint 4
+# Botones de cada estado
 BOTONES = {
-    "pendiente": ["Asignar", "Crear solicitud"],
+    "pendiente": ["Asignar"],
     "en_curso": ["Terminada", "Crear solicitud"],
     "por_revisar": ["Resolver", "Devolver"],
     "resuelta": [],
 }
-AVISO_SPRINT4 = "Disponible en el Sprint 4"
+# Por qué un botón está apagado (la BD vuelve a comprobarlo todo)
+SOLO_JEFES = "Solo los jefes que gestionan esta alerta"
+SOLO_ENCARGADO = "Solo el encargado de la alerta"
+SIGUE_FUERA = "La variable sigue fuera de rango"
+PROPIO_TRABAJO = "No puedes revisar tu propio trabajo"
+
+PRIORIDADES = [("baja", "Baja"), ("normal", "Normal"), ("alta", "Alta")]
+DURACION_POR_DEFECTO = 60
+
+
+def motivo_apagado(boton: str, alerta: dict) -> str | None:
+    """None si el usuario puede pulsar el botón; si no, el motivo."""
+    if boton in ("Terminada", "Crear solicitud"):
+        return None if alerta.get("es_encargado") else SOLO_ENCARGADO
+    if not alerta.get("puede_gestionar"):
+        return SOLO_JEFES
+    if boton in ("Resolver", "Devolver") and alerta.get("es_encargado"):
+        return PROPIO_TRABAJO
+    if boton == "Resolver" and not alerta.get("ultima_normal"):
+        return SIGUE_FUERA
+    return None
 
 
 def _fecha(fecha) -> str:
@@ -117,10 +144,17 @@ class TarjetaAlerta(QFrame):
 class VistaAlertas(QWidget):
     """Muestra lo que le pasa el controlador con mostrar_alertas().
 
-    Emite horas_cambiadas cuando se elige otro periodo para Done.
+    Emite horas_cambiadas cuando se elige otro periodo para Done y una señal
+    por cada botón con el id de la alerta elegida.
     """
 
     horas_cambiadas = Signal(int)
+    empleados_pedidos = Signal(int)
+    asignacion_pedida = Signal(int, int)
+    terminar_pedido = Signal(int)
+    resolucion_pedida = Signal(int)
+    devolucion_pedida = Signal(int, str)
+    solicitud_pedida = Signal(int, str, str, int)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
@@ -198,18 +232,111 @@ class VistaAlertas(QWidget):
         self.texto_detalle.setTextFormat(Qt.PlainText)
         layout.addWidget(self.texto_detalle)
         layout.addStretch()
+        self.mensaje = QLabel()
+        self.mensaje.setWordWrap(True)
+        layout.addWidget(self.mensaje)
 
         # Todos los botones existen; se enseñan los del estado de la alerta
         self.botones: dict[str, QPushButton] = {}
-        for texto in ("Asignar", "Terminada", "Resolver", "Devolver", "Crear solicitud"):
+        acciones = {
+            "Asignar": self._pedir_asignar,
+            "Terminada": self._pedir_terminar,
+            "Resolver": self._pedir_resolver,
+            "Devolver": self._pedir_devolver,
+            "Crear solicitud": self._pedir_solicitud,
+        }
+        for texto, accion in acciones.items():
             boton = QPushButton(texto)
             boton.setProperty("tipo", "secundario")
-            boton.setEnabled(False)
-            boton.setToolTip(AVISO_SPRINT4)
+            boton.clicked.connect(accion)
             boton.hide()
             layout.addWidget(boton)
             self.botones[texto] = boton
         return caja
+
+    def _pedir_asignar(self) -> None:
+        self.empleados_pedidos.emit(self.seleccionada)
+
+    def elegir_encargado(self, id_alerta: int, empleados: list[dict]) -> None:
+        """Con la lista que trae el controlador, pregunta a quién se asigna."""
+        if not empleados:
+            self.mostrar_error("No hay nadie a quien asignarla.")
+            return
+        nombres = [e["nombre"] for e in empleados]
+        nombre, aceptado = QInputDialog.getItem(
+            self, "Asignar alerta", "¿A quién se la asignas?", nombres, 0, False)
+        if aceptado:
+            self.asignacion_pedida.emit(id_alerta, empleados[nombres.index(nombre)]["id_usuario"])
+
+    def _pedir_terminar(self) -> None:
+        if self.confirmar("Terminar alerta", "¿Das la alerta por terminada? "
+                          "Pasará a revisión de tu jefe."):
+            self.terminar_pedido.emit(self.seleccionada)
+
+    def _pedir_resolver(self) -> None:
+        if self.confirmar("Resolver alerta", "¿Das la alerta por resuelta?"):
+            self.resolucion_pedida.emit(self.seleccionada)
+
+    def _pedir_devolver(self) -> None:
+        motivo = self.pedir_texto("Devolver alerta", "¿Por qué la devuelves?")
+        if motivo is None:
+            return
+        if not motivo.strip():
+            self.mostrar_error("El motivo es obligatorio.")
+            return
+        self.devolucion_pedida.emit(self.seleccionada, motivo.strip())
+
+    def _pedir_solicitud(self) -> None:
+        datos = self.pedir_datos_solicitud()
+        if datos is not None:
+            self.solicitud_pedida.emit(self.seleccionada, *datos)
+
+    # Diálogos aparte para poder simularlos en las pruebas
+
+    def confirmar(self, titulo: str, pregunta: str) -> bool:
+        return QMessageBox.question(self, titulo, pregunta) == QMessageBox.Yes
+
+    def pedir_texto(self, titulo: str, pregunta: str) -> str | None:
+        texto, aceptado = QInputDialog.getText(self, titulo, pregunta)
+        return texto if aceptado else None
+
+    def pedir_datos_solicitud(self) -> tuple[str, str, int] | None:
+        """(prioridad, motivo, duración) de la solicitud de revisión, o None."""
+        dialogo = QDialog(self)
+        dialogo.setWindowTitle("Solicitud de revisión del sensor")
+        formulario = QFormLayout(dialogo)
+        prioridad = QComboBox()
+        for valor, texto in PRIORIDADES:
+            prioridad.addItem(texto, valor)
+        prioridad.setCurrentIndex(1)
+        motivo = QLineEdit()
+        motivo.setMaxLength(255)
+        duracion = QSpinBox()
+        duracion.setRange(1, 9999)
+        duracion.setValue(DURACION_POR_DEFECTO)
+        duracion.setSuffix(" min")
+        formulario.addRow("Prioridad", prioridad)
+        formulario.addRow("Motivo", motivo)
+        formulario.addRow("Duración", duracion)
+        botones = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        botones.accepted.connect(dialogo.accept)
+        botones.rejected.connect(dialogo.reject)
+        formulario.addRow(botones)
+        if dialogo.exec() != QDialog.Accepted:
+            return None
+        return prioridad.currentData(), motivo.text(), duracion.value()
+
+    def mostrar_error(self, texto: str) -> None:
+        self._poner_mensaje("error", texto)
+
+    def mostrar_hecho(self, texto: str) -> None:
+        self._poner_mensaje("nota", texto)
+
+    def _poner_mensaje(self, tipo: str, texto: str) -> None:
+        self.mensaje.setProperty("tipo", tipo)
+        self.mensaje.setText(texto)
+        self.mensaje.style().unpolish(self.mensaje)
+        self.mensaje.style().polish(self.mensaje)
 
     def _cambiar_periodo(self) -> None:
         self.horas_cambiadas.emit(self.periodo.currentData())
@@ -247,6 +374,8 @@ class VistaAlertas(QWidget):
         self.seleccionar(self.seleccionada)
 
     def seleccionar(self, id_alerta: int | None) -> None:
+        if id_alerta != self.seleccionada:
+            self._poner_mensaje("nota", "")
         self.seleccionada = id_alerta
         for id_tarjeta, tarjeta in self.tarjetas.items():
             tarjeta.marcar(id_tarjeta == id_alerta)
@@ -258,6 +387,9 @@ class VistaAlertas(QWidget):
             return
         self.texto_detalle.setText(self.texto_alerta(alerta))
         for texto in BOTONES[alerta["estado"]]:
+            motivo = motivo_apagado(texto, alerta)
+            self.botones[texto].setEnabled(motivo is None)
+            self.botones[texto].setToolTip(motivo or "")
             self.botones[texto].show()
 
     @staticmethod
