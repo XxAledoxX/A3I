@@ -165,7 +165,7 @@ Las dos apuntan a `a3i_lecturas.lectura` *sin FK*. Una FK de `a3i.alerta` a `a3i
   ("cambio_nivel", "Cambio de nivel", "Sprint 4."),
   ("acceso_sector", "Acceso a un sector", "Entrar en otro sector. Todos los perfiles. No lleva dispositivo."),
 )
-#nota[Obligatorio. En el Sprint 3, Tech pide `cambio_equipo`, `mantenimiento`, `revision` y `acceso_sector`; Científicos y Seguridad, `revision` y `acceso_sector`. Lo comprueba `crear_solicitud` (`db/013`). Científicos también pide `accion_restringida` con `crear_accion_restringida` (`db/019`). `acceso_sector` no vale para el sector propio.]
+#nota[Obligatorio. Tech pide `cambio_equipo`, `mantenimiento`, `revision` y `acceso_sector`; Científicos y Seguridad, `revision` y `acceso_sector`. Lo comprueba `crear_solicitud` (`db/013`). Científicos también pide `accion_restringida` con `crear_accion_restringida` (`db/019`), para un actuador con bandas que pueda manejar (`puede_manejar`, `db/018`). `acceso_sector` no vale para el sector propio.]
 
 == 18. Prioridad
 #origen("solicitud.prioridad (ENUM)", false)
