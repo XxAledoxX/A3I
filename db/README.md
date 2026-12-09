@@ -30,6 +30,7 @@ sudo mariadb --force < tests/sql/pruebas_013.sql
 sudo mariadb --force < tests/sql/pruebas_017.sql
 sudo mariadb --force < tests/sql/pruebas_018.sql
 sudo mariadb --force < tests/sql/pruebas_019.sql
+sudo mariadb --force < tests/sql/pruebas_024.sql
 ```
 
 `--force` sigue tras cada error. Cada inserción marcada con «FALLA» tiene que dar error con el nombre de su restricción.
@@ -46,6 +47,10 @@ La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_a
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Nada: solo `SELECT` en `variable` e `INSERT` en `lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.
+
+## Auditoría
+
+`db/024_auditoria.sql` crea la BD `a3i_auditoria` con la tabla `registro` (RF-087). Solo admite INSERT y SELECT: dos triggers rechazan cualquier UPDATE o DELETE, también de root. Ningún usuario de la app tiene permisos en ella; las filas las meterán los triggers de RF-088. El reset la borra y la vuelve a crear con una primera fila, `crear_registro`.
 
 ## Lecturas
 
