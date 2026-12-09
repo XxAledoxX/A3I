@@ -208,6 +208,15 @@ def alertas_usuario(id_usuario: int,
         "CALL alertas_usuario(%s, %s)", (id_usuario, horas), _credenciales_perfil()
     )
 
+# Fuego por sector (RF-042), con el usuario de BD del perfil
+
+def fuego_sectores(id_usuario: int) -> list[dict]:
+    """Cada sector con detector de llama y si su última lectura es fuego."""
+    return _consultar_todos(
+        "CALL fuego_sectores(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
 # Avisos (RF-006), con el usuario de BD del perfil
 
 def mis_notificaciones(id_usuario: int) -> list[dict]:

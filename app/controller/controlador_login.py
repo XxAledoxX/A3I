@@ -9,6 +9,7 @@ from app import config
 from app.controller.controlador_actuadores import ControladorActuadores
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_avisos import ControladorAvisos
+from app.controller.controlador_fuego import ControladorFuego
 from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
@@ -58,6 +59,7 @@ class ControladorLogin:
         self.controlador_alertas: ControladorAlertas | None = None
         self.controlador_actuadores: ControladorActuadores | None = None
         self.controlador_avisos: ControladorAvisos | None = None
+        self.controlador_fuego: ControladorFuego | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -128,6 +130,7 @@ class ControladorLogin:
             )
             self.controlador_alertas.iniciar()
         self.iniciar_avisos(usuario)
+        self.iniciar_fuego(usuario)
 
     def iniciar_avisos(self, usuario: Usuario) -> None:
         """Avisos de cuentas bloqueadas en la cabecera, solo para jefes y subjefes de perfil."""
@@ -139,6 +142,14 @@ class ControladorLogin:
         ventana.marcar_aviso_pedido.connect(self.controlador_avisos.marcar_leido)
         self._avisar_sin_conexion(self.controlador_avisos)
         self.controlador_avisos.iniciar()
+
+    def iniciar_fuego(self, usuario: Usuario) -> None:
+        """Aviso de fuego en la cabecera para los tres perfiles (RF-042)."""
+        ventana = self.ventana_principal
+        self.controlador_fuego = ControladorFuego(ventana, usuario.id_usuario)
+        self.controlador_fuego.sectores_con_fuego.connect(ventana.mostrar_fuego)
+        self._avisar_sin_conexion(self.controlador_fuego)
+        self.controlador_fuego.iniciar()
 
     def iniciar_refresco(self, usuario: Usuario) -> None:
         """Pide los datos del panel cada pocos segundos (RF-017) con su usuario."""
@@ -179,6 +190,9 @@ class ControladorLogin:
         if self.controlador_avisos is not None:
             self.controlador_avisos.parar()
             self.controlador_avisos = None
+        if self.controlador_fuego is not None:
+            self.controlador_fuego.parar()
+            self.controlador_fuego = None
         autenticacion.cerrar_sesion()
 
     def cerrar_sesion(self) -> None:
