@@ -1,5 +1,7 @@
 # Base de datos
 
+`./instalar.sh` (o `instalar.bat`) crea el `.env`, los certificados y la BD de una vez: ver el [README](../README.md#instalación). Lo que sigue es para hacerlo a mano.
+
 Para crear o resetear la BD:
 
 1. Copia `.env.example` a `.env` y pon una contraseña distinta en cada `DB_PASSWORD...` (por ejemplo con `openssl rand -hex 24`).
@@ -14,7 +16,7 @@ Para crear o resetear la BD:
    ```
 
    Si ya tenías un `.env`, copia antes las líneas nuevas de `.env.example`: el bucle solo rellena las que existen.
-2. Ejecuta `./db/reset_db.sh` y escribe la contraseña de root de MariaDB.
+2. Ejecuta `./db/reset_db.sh` y escribe la contraseña de root de MariaDB. Lanza `db/reset.py` con el Python del `.venv` (o `python3.14`).
 
 Hay que repetirlo después de cada `git pull` que cambie algo en `db/`.
 
@@ -99,9 +101,9 @@ En Windows, `.venv\Scripts\python` en vez de `.venv/bin/python`. La contraseña 
 
 ## TLS
 
-La app solo se conecta cifrado (RF-016): comprueba que el certificado del servidor lo firma nuestra autoridad propia (CA) y que es para `127.0.0.1`. Los usuarios de BD de la app tienen `REQUIRE SSL` (`db/008_tls.sql`), y el reset falla con un aviso si MariaDB no tiene TLS configurado. Hay que hacerlo una vez en cada equipo:
+La app solo se conecta cifrado (RF-016): comprueba que el certificado del servidor lo firma nuestra autoridad propia (CA) y que es para `127.0.0.1`. Los usuarios de BD de la app tienen `REQUIRE SSL` (`db/008_tls.sql`), y el reset falla con un aviso si MariaDB no tiene TLS configurado. Hay que hacerlo una vez en cada equipo; el instalador lo hace solo. A mano:
 
-1. Genera los certificados (quedan en `db/certificados/`, que no se sube):
+1. Genera los certificados (quedan en `db/certificados/`, que no se sube). Necesita el `.venv` con `requirements.txt` instalado:
 
    ```
    ./db/generar_certificados.sh
@@ -125,6 +127,8 @@ La app solo se conecta cifrado (RF-016): comprueba que el certificado del servid
    printf '\n[mariadb]\nssl_ca = %s/db/certificados/ca.pem\nssl_cert = %s/db/certificados/servidor.pem\nssl_key = %s/db/certificados/servidor-key.pem\ntls_version = TLSv1.2,TLSv1.3\n' "$PWD" "$PWD" "$PWD" >> /opt/homebrew/etc/my.cnf
    brew services restart mariadb
    ```
+
+   **Windows.** Copia los certificados a una carpeta `certificados` junto a los datos de MariaDB, escribe allí `a3i-tls.cnf` con la sección `[mariadb]` de arriba (rutas con `/`), añade al final de `my.ini` la línea `!include <carpeta de datos>/a3i-tls.cnf` y reinicia con `net stop MariaDB` y `net start MariaDB`. Es lo que hace `instalar.bat`.
 
 3. Comprueba que MariaDB ha cargado el certificado (debe salir la ruta de `servidor.pem`):
 
