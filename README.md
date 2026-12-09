@@ -40,6 +40,7 @@ Cada rama de tarea lleva su archivo en `tareas/` con el nombre del alumno y la t
    ```
    ./tests/ejecutar_tests.sh
    ```
+   El recorrido de punta a punta de RF-060 guarda cambios y va aparte, entre dos resets: `sudo ./db/reset_db.sh`, `A3I_E2E=1 python -m unittest -v tests.e2e_rf060` y otra vez `sudo ./db/reset_db.sh`.
 7. **Arrancar la app:**
    ```
    python main.py
