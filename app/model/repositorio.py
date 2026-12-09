@@ -208,6 +208,16 @@ def alertas_usuario(id_usuario: int,
         "CALL alertas_usuario(%s, %s)", (id_usuario, horas), _credenciales_perfil()
     )
 
+# Excepción de Tech con el detector de llama (RF-043), con a3i_tech
+
+def cambiar_estado_llama(id_usuario: int, dispositivo: str, estado: str, motivo: str) -> None:
+    """Mantenimiento u operativo sin solicitud; la BD comprueba quién puede."""
+    _ejecutar(
+        "CALL cambiar_estado_llama(%s, %s, %s, %s)", (id_usuario, dispositivo, estado, motivo),
+        _credenciales_perfil(),
+    )
+
+
 # Avisos (RF-006), con el usuario de BD del perfil
 
 def mis_notificaciones(id_usuario: int) -> list[dict]:

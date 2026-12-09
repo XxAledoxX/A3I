@@ -1,6 +1,15 @@
 """Panel de Tech: detector de llama y estado de los equipos de su sector."""
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from app.view.panel_planta import (
     ETIQUETAS_SECTOR,
@@ -24,9 +33,19 @@ ETIQUETAS_DISPOSITIVO = {
     "humidificador": "Humidificador",
 }
 
+DETECTOR_LLAMA = "detector_llama"
+# Botones de la excepción de Tech (RF-043): estado al que lleva cada uno
+BOTONES_LLAMA = {"mantenimiento": "Poner en mantenimiento", "operativo": "Marcar operativo"}
+
 
 class PanelEquipos(QWidget):
-    """Recibe los datos del controlador con mostrar_lecturas() y mostrar_equipos()."""
+    """Recibe los datos del controlador con mostrar_lecturas() y mostrar_equipos().
+
+    Emite cambio_llama_pedido (dispositivo, estado, motivo) al pulsar un botón
+    del detector de llama.
+    """
+
+    cambio_llama_pedido = Signal(str, str, str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
@@ -49,7 +68,8 @@ class PanelEquipos(QWidget):
         self.llama = TarjetaVariable("llama")
         fila_llama = QHBoxLayout()
         fila_llama.addWidget(self.llama, 1)
-        fila_llama.addStretch(2)
+        fila_llama.addWidget(self._acciones_llama(), 1)
+        fila_llama.addStretch(1)
         layout.addLayout(fila_llama)
 
         # Tarjeta con una fila por equipo, agrupados por sector
@@ -67,6 +87,56 @@ class PanelEquipos(QWidget):
         layout.addWidget(self.tarjeta)
         layout.addStretch()
 
+    def _acciones_llama(self) -> QWidget:
+        """Botones para cambiar el detector sin solicitud. Solo salen si Tech lo ve."""
+        self.caja_llama = QFrame()
+        self.caja_llama.setProperty("tipo", "tarjeta")
+        layout = QVBoxLayout(self.caja_llama)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(8)
+        titulo = QLabel("Detector de llama sin solicitud")
+        titulo.setProperty("tipo", "etiqueta")
+        layout.addWidget(titulo)
+        self.botones_llama: dict[str, QPushButton] = {}
+        for estado, texto in BOTONES_LLAMA.items():
+            boton = QPushButton(texto)
+            boton.setProperty("tipo", "secundario")
+            boton.setProperty("estado_destino", estado)
+            boton.clicked.connect(self._pedir_cambio_llama)
+            layout.addWidget(boton)
+            self.botones_llama[estado] = boton
+        self.mensaje_llama = QLabel()
+        self.mensaje_llama.setWordWrap(True)
+        layout.addWidget(self.mensaje_llama)
+        self.caja_llama.hide()
+        return self.caja_llama
+
+    def _pedir_cambio_llama(self) -> None:
+        estado = self.sender().property("estado_destino")
+        motivo = self.pedir_motivo(BOTONES_LLAMA[estado])
+        if motivo is None:
+            return
+        if not motivo.strip():
+            self.mostrar_error_llama("El motivo es obligatorio.")
+            return
+        self.cambio_llama_pedido.emit(DETECTOR_LLAMA, estado, motivo.strip())
+
+    def pedir_motivo(self, titulo: str) -> str | None:
+        texto, aceptado = QInputDialog.getText(self, titulo, "Motivo (queda registrado):")
+        return texto if aceptado else None
+
+    def mostrar_error_llama(self, texto: str) -> None:
+        self._mensaje_llama("error", texto)
+
+    def mostrar_hecho_llama(self, texto: str) -> None:
+        self._mensaje_llama("nota", texto)
+
+    def _mensaje_llama(self, tipo: str, texto: str) -> None:
+        self.mensaje_llama.setProperty("tipo", tipo)
+        self.mensaje_llama.setText(texto)
+        self.mensaje_llama.style().unpolish(self.mensaje_llama)
+        self.mensaje_llama.style().polish(self.mensaje_llama)
+
     def mostrar_lecturas(self, lecturas: list[dict], hora: str = "") -> None:
         """De las lecturas solo usa la llama."""
         llama = next((x for x in lecturas if x["variable"] == "llama"), None)
@@ -81,6 +151,11 @@ class PanelEquipos(QWidget):
         for equipo in equipos:
             poner_estado(self.estados[equipo["nombre"]], *estado_equipo(equipo))
         self.sin_datos.setVisible(not equipos)
+        # Apagado el botón del estado que ya tiene
+        detector = next((e for e in equipos if e["nombre"] == DETECTOR_LLAMA), None)
+        self.caja_llama.setVisible(detector is not None)
+        for estado, boton in self.botones_llama.items():
+            boton.setEnabled(detector is not None and detector["estado"] != estado)
 
     def _crear_filas(self, equipos: list[dict]) -> None:
         # Borra todo menos el título y el aviso de sin datos
