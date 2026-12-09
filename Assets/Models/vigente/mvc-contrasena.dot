@@ -1,0 +1,25 @@
+// Flujo de una acción crítica con contraseña (aprobar), pasos A1–A6 (RF-012, RF-024)
+// Generar: dot -Tsvg mvc-contrasena.dot -o mvc-contrasena.svg
+digraph contrasena {
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", nodesep=0.4, ranksep=0.45, pad=0.12];
+    node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.1,0.05"];
+    edge  [fontname="DejaVu Sans", fontsize=9, color="#2e7d32", fontcolor="#2e7d32",
+           arrowsize=0.6, penwidth=1.1];
+
+    vista [label=<<B>VistaPorAprobar</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">vista · abre DialogoContrasena</FONT>>];
+    controlador [label=<<B>ControladorPorAprobar</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador</FONT>>];
+    reautenticacion [label=<<B>reautenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador</FONT>>];
+    autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo · Argon2id</FONT>>];
+    repositorio [label=<<B>repositorio</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo</FONT>>, color="#d0021b", penwidth=1.6];
+    controlador_login [label=<<B>ControladorLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">cierra la sesión</FONT>>];
+
+    vista -> vista [label=" A1 pedir_contrasena"];
+    vista -> controlador [label=" A2 aprobacion_pedida"];
+    controlador -> reautenticacion [label=" A3 comprobar"];
+    reautenticacion -> autenticacion [label=" A4 comprobar_\l    contrasena\l"];
+    controlador -> repositorio [label=" A5 CORRECTA:\l    aprobar_solicitud\l"];
+    reautenticacion -> controlador_login [label=" A6 BLOQUEADA:\l    cuenta_bloqueada\l", style=dashed];
+
+    { rank=same; reautenticacion; repositorio; }
+}
