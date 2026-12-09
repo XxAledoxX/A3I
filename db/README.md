@@ -22,6 +22,32 @@ Hay que repetirlo después de cada `git pull` que cambie algo en `db/`.
 
 Si MariaDB se actualiza y el reset da `Column count of mysql.proc is wrong`, ejecuta `sudo mariadb-upgrade` y reinicia MariaDB (`sudo systemctl restart mariadb`). En Arch, todo con `sudo`, porque root entra por `unix_socket`.
 
+## Scripts
+
+El reset los ejecuta en orden de número. No hay 002.
+
+| Nº | Archivo | Qué crea | RF |
+|---|---|---|---|
+| 001 | `001_esquema.sql` | BD `a3i` con las tablas `sector` y `usuario` | RF-022 |
+| 003 | `003_datos_prueba.sql` | Sectores y usuarios de prueba | RF-022 |
+| 004 | `004_esquema_planta.sql` | Dispositivos, sensores, actuadores y variables, y la BD `a3i_lecturas` con `lectura` | RF-027 |
+| 005 | `005_datos_planta.sql` | Datos de partida de la planta | RF-028 |
+| 006 | `006_lecturas_historico.sql` | Histórico de 30 días y el usuario `a3i_simulador` | RF-029 |
+| 007 | `007_control_acceso.sql` | Usuarios de BD de la app y procedimientos del login y del panel | RF-013 |
+| 008 | `008_tls.sql` | `REQUIRE SSL` para los usuarios de BD de la app | RF-016 |
+| 009 | `009_historico.sql` | `historico_lecturas`: lecturas entre dos fechas, agrupadas en tramos | RF-033 |
+| 010 | `010_solicitudes.sql` | Solicitudes, sus objetivos y aprobaciones, y parámetros | RF-074 |
+| 011 | `011_alertas.sql` | Alertas, el trigger `detectar_alerta` y `alertas_usuario` | RF-039 |
+| 012 | `012_notificaciones.sql` | Aviso a los jefes cuando se bloquea una cuenta | RF-006 |
+| 013 | `013_procedimientos_solicitud.sql` | Crear, ver y cancelar solicitudes | RF-075 |
+| 014 | `014_aprobaciones.sql` | Aprobar y rechazar solicitudes con la regla N+1 | RF-076 |
+| 015 | `015_permisos.sql` | Permisos de un solo uso que caducan | RF-077 |
+| 016 | `016_mis_solicitudes_fase.sql` | `mis_solicitudes` con la caducidad al día | RF-078 |
+| 017 | `017_actuadores.sql` | Bandas, velocidad y última consigna de cada actuador | RF-046 |
+| 018 | `018_consignas.sql` | Consignas de los actuadores y avance del simulador | RF-053, RF-054, RF-055, RF-057, RF-058 |
+| 019 | `019_accion_restringida.sql` | Solicitud para poner un actuador en un valor de su banda restringida | RF-058 |
+| 024 | `024_auditoria.sql` | BD `a3i_auditoria` con la tabla `registro`. Los triggers no dejan cambiar ni borrar filas | RF-087 |
+
 ## Pruebas de restricciones
 
 `tests/sql/` tiene inserciones que tienen que fallar por un CHECK, una UNIQUE o una PK. Cada archivo acaba con ROLLBACK y no deja datos. Después del reset:
@@ -39,13 +65,14 @@ sudo mariadb --force < tests/sql/pruebas_024.sql
 
 ## Usuarios de BD
 
-La aplicación no lee las tablas: solo ejecuta procedimientos (`db/007_control_acceso.sql`).
+La aplicación no lee las tablas: solo ejecuta procedimientos. Los usuarios de la app se crean en `db/007_control_acceso.sql` y `a3i_simulador`, en `db/006_lecturas_historico.sql`. Cada script da el `GRANT` de sus procedimientos.
 
 | Usuario | Para qué | Puede ejecutar |
 |---|---|---|
 | `a3i_login` | Iniciar sesión | `buscar_usuario`, `registrar_fallo`, `actualizar_intentos`, `actualizar_hash` |
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `alertas_usuario`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
-| `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Nada: solo `SELECT` en `variable` e `INSERT` en `lectura` |
+| `a3i_cientificos` | Además, las órdenes a los actuadores | `fijar_consigna`, `crear_accion_restringida`, `actuadores_restringibles` |
+| `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Solo `actualizar_actuadores`. Además, `SELECT` en `a3i.variable` e `INSERT` en `a3i_lecturas.lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.
 
