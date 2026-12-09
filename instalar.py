@@ -46,6 +46,9 @@ MENSAJE_TLS = (
     "certificados copiados de esa misma carpeta (si no, lanza el instalador con --nuevo)."
 )
 
+# Motivo de las pruebas que se saltan por el sistema operativo: no son un aviso
+SOLO_ARCH_Y_MAC = "Solo en Arch y Mac"
+
 AVISO_CLAVES = ("Aviso: se enseñan solo para depurar en un equipo de pruebas; "
                 "en una instalación real las contraseñas no se muestran.")
 
@@ -96,15 +99,22 @@ def texto_env(actual: str | None, plantilla: str, nuevo: bool) -> tuple[str, lis
 
 
 def resultado_pruebas(codigo: int, salida: str) -> str:
-    """Lo que dice el resumen de las pruebas, a partir de la salida de unittest."""
+    """Lo que dice el resumen de las pruebas, a partir de la salida de unittest -v.
+
+    Las saltadas con el motivo SOLO_ARCH_Y_MAC no aplican en este sistema y no avisan."""
     if codigo != 0:
         return "con fallos (mira arriba)"
-    saltadas = re.search(r"skipped=(\d+)", salida)
-    if saltadas:
-        numero = int(saltadas.group(1))
-        texto = "1 prueba saltada" if numero == 1 else f"{numero} pruebas saltadas"
+    total = re.search(r"skipped=(\d+)", salida)
+    saltadas = int(total.group(1)) if total else 0
+    # unittest -v escribe «... skipped 'motivo'» por cada una
+    del_sistema = salida.count(f"skipped {SOLO_ARCH_Y_MAC!r}")
+    avisos = saltadas - del_sistema
+    if avisos:
+        texto = "1 prueba saltada" if avisos == 1 else f"{avisos} pruebas saltadas"
         return (f"{texto}: es señal de que no conectan con la BD "
                 "(revisa MariaDB, el .env y los certificados)")
+    if del_sistema:
+        return f"todas bien ({del_sistema} no aplican en este sistema)"
     return "todas bien"
 
 
@@ -229,13 +239,15 @@ class Instalador:
         print("   conecta bien")
 
     def probar(self, sistema: "Sistema") -> None:
-        orden = [str(sistema.python_venv()), "-m", "unittest", "-q"]
+        orden = [str(sistema.python_venv()), "-m", "unittest", "-v"]
         print(f"   $ {shlex.join(orden)}")
         if self.en_seco:
             return
-        # unittest escribe el resultado en stderr: se recoge para contar las saltadas
+        # unittest escribe en stderr: con -v sale el motivo de cada saltada. Se enseña
+        # solo desde los fallos o el «Ran N tests», sin la línea de cada prueba
         resultado = subprocess.run(orden, cwd=RAIZ, stderr=subprocess.PIPE, text=True)
-        sys.stderr.write(resultado.stderr)
+        inicio = re.search(r"^(=+|-+)$", resultado.stderr, re.MULTILINE)
+        sys.stderr.write(resultado.stderr[inicio.start():] if inicio else resultado.stderr)
         self.resultado_pruebas = resultado_pruebas(resultado.returncode, resultado.stderr)
 
     def resumen(self, sistema: "Sistema") -> None:

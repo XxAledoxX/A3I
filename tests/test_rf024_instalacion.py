@@ -143,7 +143,7 @@ class PruebasCertificados(unittest.TestCase):
         self.assertFalse(servidor.extensions.get_extension_for_class(
             x509.BasicConstraints).value.ca)
 
-    @unittest.skipIf(sys.platform == "win32", "Windows no usa los permisos de Unix")
+    @unittest.skipIf(sys.platform == "win32", instalar.SOLO_ARCH_Y_MAC)
     def test_permisos(self):
         modos = {archivo.name: archivo.stat().st_mode & 0o777
                  for archivo in self.carpeta.iterdir()}
@@ -215,7 +215,7 @@ class PruebasInstalador(_Instalacion):
         self.assertIn("se conservan", salida)
         self.assertEqual(self.env.read_text(encoding="utf-8"), antes)
 
-    @unittest.skipIf(sys.platform == "win32", "Windows no usa los permisos de Unix")
+    @unittest.skipIf(sys.platform == "win32", instalar.SOLO_ARCH_Y_MAC)
     def test_env_nuevo_solo_para_su_dueno(self):
         self._salida(instalar.Instalador().preparar_env)
         self.assertEqual(self.env.stat().st_mode & 0o777, 0o600)
@@ -372,7 +372,7 @@ class PruebasMac(_Instalacion):
         self.assertIn(f"ssl_key = {destino.as_posix()}/servidor-key.pem", tls)
         self.assertNotIn(self.certificados.as_posix(), tls)
 
-    @unittest.skipIf(sys.platform == "win32", "Windows no usa los permisos de Unix")
+    @unittest.skipIf(sys.platform == "win32", instalar.SOLO_ARCH_Y_MAC)
     def test_la_clave_solo_para_su_dueno(self):
         self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
         self._configurar()
@@ -455,6 +455,24 @@ class PruebasResumenPruebas(_Instalacion):
                 self.assertIn("no conectan con la BD", texto)
                 self.assertNotIn("todas bien", texto)
 
+    def test_las_del_sistema_no_avisan(self):
+        sistema = f"... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
+        salida = f"test_a ... ok\ntest_b {sistema}test_c {sistema}\nOK (skipped=2)\n"
+        self.assertEqual(instalar.resultado_pruebas(0, salida),
+                         "todas bien (2 no aplican en este sistema)")
+
+    def test_mezcla_solo_avisa_de_las_otras(self):
+        salida = (f"test_a ... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
+                  "test_b ... skipped 'MariaDB no disponible'\n"
+                  f"test_c ... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
+                  "test_d ... skipped 'MariaDB no disponible'\n"
+                  "test_e ... skipped 'Falta a3i_simulador (RF-029) o MariaDB'\n"
+                  "test_f ... ok\n\nRan 6 tests\n\nOK (skipped=5)\n")
+        texto = instalar.resultado_pruebas(0, salida)
+        self.assertTrue(texto.startswith("3 pruebas saltadas: "))
+        self.assertIn("no conectan con la BD", texto)
+        self.assertNotIn("todas bien", texto)
+
     def test_el_resumen_cuenta_las_saltadas(self):
         instalador = instalar.Instalador()
         salida_unittest = subprocess.CompletedProcess(
@@ -466,7 +484,7 @@ class PruebasResumenPruebas(_Instalacion):
         self.assertIn("Pruebas: 250 pruebas saltadas", resumen)
 
 
-@unittest.skipIf(sys.platform == "win32", "Se prueba con pgrep y ps")
+@unittest.skipIf(sys.platform == "win32", instalar.SOLO_ARCH_Y_MAC)
 class PruebasDeteccionSimulador(unittest.TestCase):
     """Procesos de verdad: un Python que espera, con el nombre del simulador.
 
