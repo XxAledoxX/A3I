@@ -61,6 +61,8 @@ sudo mariadb --force < tests/sql/pruebas_019.sql
 sudo mariadb --force < tests/sql/pruebas_024.sql
 ```
 
+En Mac con Homebrew, root entra con `mariadb`, sin `sudo`: `mariadb --force < tests/sql/pruebas_010.sql`.
+
 `--force` sigue tras cada error. Cada inserción marcada con «FALLA» tiene que dar error con el nombre de su restricción.
 
 ## Usuarios de BD
@@ -148,10 +150,16 @@ La app solo se conecta cifrado (RF-016): comprueba que el certificado del servid
    sudo systemctl restart mariadb
    ```
 
-   **macOS (Homebrew).** MariaDB se ejecuta con tu usuario y puede leer los certificados donde están. Desde la raíz del proyecto (en un Mac con Intel el archivo es `/usr/local/etc/my.cnf`):
+   **macOS (Homebrew).** MariaDB se ejecuta con tu usuario, pero macOS no deja al servicio leer Descargas, Documentos ni Escritorio. Por eso los certificados se copian a `<prefijo>/etc/my.cnf.d/certificados`, con la clave solo para su dueño (600). `<prefijo>` es lo que da `brew --prefix`: `/opt/homebrew`, o `/usr/local` en un Mac con Intel. La configuración va en `<prefijo>/etc/my.cnf.d/a3i-tls.cnf`. Si `my.cnf` no incluye esa carpeta, se le añade `!includedir <prefijo>/etc/my.cnf.d` y antes se copia a `my.cnf.bak`. Es lo que hace `instalar.sh`. A mano, desde la raíz del proyecto:
 
    ```
-   printf '\n[mariadb]\nssl_ca = %s/db/certificados/ca.pem\nssl_cert = %s/db/certificados/servidor.pem\nssl_key = %s/db/certificados/servidor-key.pem\ntls_version = TLSv1.2,TLSv1.3\n' "$PWD" "$PWD" "$PWD" >> /opt/homebrew/etc/my.cnf
+   etc="$(brew --prefix)/etc"
+   destino="$etc/my.cnf.d/certificados"
+   mkdir -p "$destino" && chmod 700 "$destino"
+   cp db/certificados/ca.pem db/certificados/servidor.pem db/certificados/servidor-key.pem "$destino/"
+   chmod 644 "$destino/ca.pem" "$destino/servidor.pem" && chmod 600 "$destino/servidor-key.pem"
+   grep -q '^!includedir .*my\.cnf\.d' "$etc/my.cnf" || { cp "$etc/my.cnf" "$etc/my.cnf.bak"; printf '\n!includedir %s/my.cnf.d\n' "$etc" >> "$etc/my.cnf"; }
+   printf '[mariadb]\nssl_ca = %s/ca.pem\nssl_cert = %s/servidor.pem\nssl_key = %s/servidor-key.pem\ntls_version = TLSv1.2,TLSv1.3\n' "$destino" "$destino" "$destino" > "$etc/my.cnf.d/a3i-tls.cnf"
    brew services restart mariadb
    ```
 
