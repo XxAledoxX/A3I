@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.view.dialogo_avisos import DialogoAvisos
 from app.view.panel_equipos import PanelEquipos
 from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
@@ -98,9 +99,10 @@ def secciones_menu(perfil: str, rango: str) -> list[tuple[str, list[str]]]:
 
 
 class VentanaPrincipal(QMainWindow):
-    """Ventana que se abre tras el login. Emite cerrar_sesion_pedido."""
+    """Ventana que se abre tras el login. Emite cerrar_sesion_pedido y marcar_aviso_pedido."""
 
     cerrar_sesion_pedido = Signal()
+    marcar_aviso_pedido = Signal(int)
 
     def __init__(self, perfil: str, rango: str) -> None:
         super().__init__()
@@ -156,6 +158,16 @@ class VentanaPrincipal(QMainWindow):
         layout.addWidget(self.aviso_alarma)
         layout.addSpacing(12)
 
+        # Cuentas bloqueadas, solo para quien recibe los avisos (RF-006)
+        self.avisos_cuentas: list[dict] = []
+        self.aviso_cuentas = QPushButton()
+        self.aviso_cuentas.setProperty("tipo", "secundario")
+        self.aviso_cuentas.setToolTip("Ver las cuentas bloqueadas")
+        self.aviso_cuentas.clicked.connect(self.abrir_avisos)
+        self.aviso_cuentas.hide()
+        layout.addWidget(self.aviso_cuentas)
+        layout.addSpacing(12)
+
         # Aviso de pérdida de conexión, oculto mientras llegan datos
         self.aviso_conexion = QLabel(MENSAJE_SIN_CONEXION)
         self.aviso_conexion.setProperty("estado", "alarma")
@@ -192,6 +204,18 @@ class VentanaPrincipal(QMainWindow):
         nombres = [ETIQUETAS_VARIABLE.get(v, v) for v in variables]
         self.aviso_alarma.setText("Alarma: " + ", ".join(nombres))
         self.aviso_alarma.setVisible(bool(variables))
+
+    def mostrar_avisos(self, avisos: list[dict]) -> None:
+        """Enseña cuántas cuentas bloqueadas hay sin leer, u oculta el aviso."""
+        self.avisos_cuentas = avisos
+        texto = "cuenta bloqueada" if len(avisos) == 1 else "cuentas bloqueadas"
+        self.aviso_cuentas.setText(f"{len(avisos)} {texto}")
+        self.aviso_cuentas.setVisible(bool(avisos))
+
+    def abrir_avisos(self) -> None:
+        dialogo = DialogoAvisos(self, self.avisos_cuentas)
+        dialogo.marcar_pedido.connect(self.marcar_aviso_pedido)
+        dialogo.exec()
 
     def ir_a_alertas(self) -> None:
         for boton in self.botones_menu.buttons():
