@@ -160,7 +160,7 @@ class VentanaPrincipal(QMainWindow):
         self.avisos_cuentas: list[dict] = []
         self.aviso_cuentas = QPushButton()
         self.aviso_cuentas.setProperty("tipo", "secundario")
-        self.aviso_cuentas.setToolTip("Ver las cuentas bloqueadas")
+        self.aviso_cuentas.setToolTip("Ver los avisos")
         self.aviso_cuentas.clicked.connect(self.abrir_avisos)
         self.aviso_cuentas.hide()
         layout.addWidget(self.aviso_cuentas)
@@ -204,9 +204,13 @@ class VentanaPrincipal(QMainWindow):
         self.aviso_alarma.setVisible(bool(variables))
 
     def mostrar_avisos(self, avisos: list[dict]) -> None:
-        """Enseña cuántas cuentas bloqueadas hay sin leer, u oculta el aviso."""
+        """Enseña cuántos avisos hay sin leer, u oculta el botón."""
         self.avisos_cuentas = avisos
-        texto = "cuenta bloqueada" if len(avisos) == 1 else "cuentas bloqueadas"
+        # Si todos son de cuentas, se dice así; con avisos de la llama (RF-043), «avisos»
+        if all(a["tipo"] == "bloqueo_cuenta" for a in avisos):
+            texto = "cuenta bloqueada" if len(avisos) == 1 else "cuentas bloqueadas"
+        else:
+            texto = "aviso" if len(avisos) == 1 else "avisos"
         self.aviso_cuentas.setText(f"{len(avisos)} {texto}")
         self.aviso_cuentas.setVisible(bool(avisos))
 
