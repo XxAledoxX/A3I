@@ -8,6 +8,7 @@ abre la app y, al cerrarla, para el simulador que ha lanzado.
 """
 
 import argparse
+import re
 import socket
 import subprocess
 import sys
@@ -21,7 +22,6 @@ import reset  # noqa: E402  (db/reset.py, para leer el .env)
 ENV = RAIZ / ".env"
 LOGS = RAIZ / "logs"
 LOG_SIMULADOR = LOGS / "simulador.log"
-PATRON_SIMULADOR = r"^\S*python[0-9.]*( +-\S+)* +.*simulador\.py"
 SEGUNDOS_ARRANQUE = 1
 SEGUNDOS_PARADA = 5
 
@@ -66,6 +66,12 @@ def comprobar_mariadb() -> None:
                           f"Ponla en marcha con: {ARRANCAR_MARIADB.get(sistema, '')}")
 
 
+def es_simulador(programa: str, linea: str) -> bool:
+    """Un Python que ejecuta simulador.py, esté donde esté (también con espacios)."""
+    nombre = re.split(r"[\\/]", programa.strip())[-1].lower()
+    return nombre.startswith("python") and re.search(r"simulador\.py(\s|\"|$)", linea) is not None
+
+
 def simulador_en_marcha() -> bool:
     """Si ya hay un simulador, lanzado por iniciar o a mano."""
     if sys.platform == "win32":
@@ -75,9 +81,20 @@ def simulador_en_marcha() -> bool:
                  "-and $_.CommandLine -like '*simulador.py*' }).Count"]
         salida = subprocess.run(orden, capture_output=True, text=True).stdout.strip()
         return salida.isdigit() and int(salida) > 0
-    # La línea empieza por python: así no cuenta un editor o un shell que lo nombre
-    return subprocess.run(["pgrep", "-f", PATRON_SIMULADOR],
-                          capture_output=True).returncode == 0
+    # Candidatos: cualquier proceso que nombre simulador.py; luego se mira que sea Python,
+    # así no cuenta un editor o un shell que lo nombre
+    candidatos = subprocess.run(["pgrep", "-f", r"simulador\.py"], capture_output=True,
+                                text=True).stdout.split()
+    for pid in candidatos:
+        programa = _ps(pid, "comm=")
+        if programa and es_simulador(programa, _ps(pid, "args=")):
+            return True
+    return False
+
+
+def _ps(pid: str, campo: str) -> str:
+    return subprocess.run(["ps", "-o", campo, "-p", pid], capture_output=True,
+                          text=True).stdout.strip()
 
 
 def lanzar_simulador() -> subprocess.Popen:

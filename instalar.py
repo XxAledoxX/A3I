@@ -233,7 +233,7 @@ class Sistema:
         return "sudo mariadb a3i"
 
     def arrancar(self) -> str:
-        return ".venv/bin/python main.py"
+        return "./iniciar.sh"
 
 
 class _OrdenFija:
@@ -424,7 +424,7 @@ class Windows(Sistema):
         return f'"{self.mariadb() or "mariadb.exe"}" -u root -p a3i'
 
     def arrancar(self) -> str:
-        return r".venv\Scripts\python.exe main.py"
+        return "iniciar.bat"
 
 
 def sistema_actual() -> Sistema:
