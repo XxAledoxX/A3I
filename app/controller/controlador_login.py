@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 from app import config
 from app.controller.controlador_actuadores import ControladorActuadores
 from app.controller.controlador_alertas import ControladorAlertas
+from app.controller.controlador_avisos import ControladorAvisos
 from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
@@ -24,6 +25,9 @@ MENSAJE_ERROR = "Usuario o contraseña incorrectos."
 MENSAJE_SIN_CONEXION = "No se ha podido conectar. Inténtalo más tarde."
 MENSAJE_INACTIVIDAD = "La sesión se ha cerrado por inactividad."
 MENSAJE_BLOQUEADA = "Tu cuenta se ha bloqueado por demasiados intentos fallidos."
+
+# Reciben los avisos de cuentas bloqueadas (RF-006, trigger del 012)
+RANGOS_AVISOS = {"jefe_perfil", "subjefe_perfil"}
 
 # Eventos que cuentan como que el usuario sigue usando la aplicación
 EVENTOS_ACTIVIDAD = {QEvent.KeyPress, QEvent.MouseButtonPress, QEvent.Wheel}
@@ -53,6 +57,7 @@ class ControladorLogin:
         self.controlador_permisos: ControladorPermisos | None = None
         self.controlador_alertas: ControladorAlertas | None = None
         self.controlador_actuadores: ControladorActuadores | None = None
+        self.controlador_avisos: ControladorAvisos | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -122,6 +127,18 @@ class ControladorLogin:
                 self.ventana_principal.mostrar_alarmas
             )
             self.controlador_alertas.iniciar()
+        self.iniciar_avisos(usuario)
+
+    def iniciar_avisos(self, usuario: Usuario) -> None:
+        """Avisos de cuentas bloqueadas en la cabecera, solo para jefes y subjefes de perfil."""
+        if usuario.rango not in RANGOS_AVISOS:
+            return
+        ventana = self.ventana_principal
+        self.controlador_avisos = ControladorAvisos(ventana, usuario.id_usuario)
+        self.controlador_avisos.avisos.connect(ventana.mostrar_avisos)
+        ventana.marcar_aviso_pedido.connect(self.controlador_avisos.marcar_leido)
+        self._avisar_sin_conexion(self.controlador_avisos)
+        self.controlador_avisos.iniciar()
 
     def iniciar_refresco(self, usuario: Usuario) -> None:
         """Pide los datos del panel cada pocos segundos (RF-017) con su usuario."""
@@ -159,6 +176,9 @@ class ControladorLogin:
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
             self.controlador_alertas = None
+        if self.controlador_avisos is not None:
+            self.controlador_avisos.parar()
+            self.controlador_avisos = None
         autenticacion.cerrar_sesion()
 
     def cerrar_sesion(self) -> None:

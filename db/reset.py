@@ -1,4 +1,4 @@
-"""Borra las BD a3i y a3i_lecturas y las vuelve a crear con los scripts de db/.
+"""Borra las BD a3i, a3i_lecturas y a3i_auditoria y las vuelve a crear con los scripts de db/.
 
 Lo usan db/reset_db.sh y instalar.py. Solo usa la librería estándar, para que funcione
 también sin el .venv. Uso: python db/reset.py (pide la contraseña de root)
