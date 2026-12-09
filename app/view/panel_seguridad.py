@@ -1,6 +1,6 @@
 """Panel de Seguridad: detector de llama, barrera y cámara."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from app.view.dialogo_accesos import DialogoAccesos
 from app.view.panel_planta import ETIQUETAS_SECTOR, TarjetaVariable, poner_estado
+from app.view.video_camara import VideoCamara
 
 # Estado del equipo: (estado de la etiqueta, texto)
 ESTADOS_EQUIPO = {
@@ -121,11 +122,7 @@ class TarjetaCamara(TarjetaActuador):
 
     def __init__(self) -> None:
         super().__init__("Cámara")
-        # Aquí irá el vídeo cuando se conecte la cámara
-        self.video = QLabel("Sin señal")
-        self.video.setProperty("tipo", "video")
-        self.video.setAlignment(Qt.AlignCenter)
-        self.video.setMinimumSize(384, 216)
+        self.video = VideoCamara()
         self.layout_tarjeta.insertWidget(1, self.video, 1)
 
         # Los límites también los comprueba la BD (023)
@@ -151,6 +148,10 @@ class TarjetaCamara(TarjetaActuador):
         self.layout_tarjeta.insertWidget(3, self.orientacion)
         self.actualizar(None)
 
+    def actualizar(self, actuador: dict | None) -> None:
+        super().actualizar(actuador)
+        self.video.poner_senal(actuador is not None and actuador["estado"] == "operativo")
+
     def mostrar_camara(self, camara: dict | None) -> None:
         """Pone los controles en la orientación guardada en la BD."""
         self.boton_mover.setEnabled(camara is not None)
@@ -161,6 +162,7 @@ class TarjetaCamara(TarjetaActuador):
         self.inclinacion.setValue(camara["inclinacion"])
         self.zoom.setValue(camara["zoom"])
         self.orientacion.setText(texto_camara(camara))
+        self.video.orientar(camara["giro"], camara["inclinacion"], camara["zoom"])
 
     def _pedir_mover(self) -> None:
         self.mover_pedido.emit(self.giro.value(), self.inclinacion.value(), self.zoom.value())
@@ -218,6 +220,8 @@ class PanelSeguridad(QWidget):
         por_nombre = {a["nombre"]: a for a in actuadores}
         self.barrera.actualizar(por_nombre.get("barrera"))
         self.camara.actualizar(por_nombre.get("camara"))
+        if "barrera" in por_nombre:
+            self.camara.video.poner_barrera(por_nombre["barrera"]["posicion"])
 
     def mostrar_error(self, texto: str) -> None:
         self.mensaje.setText(texto)
