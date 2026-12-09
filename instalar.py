@@ -46,8 +46,11 @@ MENSAJE_TLS = (
     "certificados copiados de esa misma carpeta (si no, lanza el instalador con --nuevo)."
 )
 
-# Motivo de las pruebas que se saltan por el sistema operativo: no son un aviso
+# Motivo de las pruebas que se saltan por el sistema operativo
 SOLO_ARCH_Y_MAC = "Solo en Arch y Mac"
+# Una saltada solo avisa si su motivo habla de la BD; las demás (sistema operativo,
+# openssl...) no aplican en este sistema
+PALABRAS_BD = ("MariaDB", "reset")
 
 AVISO_CLAVES = ("Aviso: se enseñan solo para depurar en un equipo de pruebas; "
                 "en una instalación real las contraseñas no se muestran.")
@@ -101,14 +104,13 @@ def texto_env(actual: str | None, plantilla: str, nuevo: bool) -> tuple[str, lis
 def resultado_pruebas(codigo: int, salida: str) -> str:
     """Lo que dice el resumen de las pruebas, a partir de la salida de unittest -v.
 
-    Las saltadas con el motivo SOLO_ARCH_Y_MAC no aplican en este sistema y no avisan."""
+    Solo avisan las saltadas cuyo motivo tiene alguna de PALABRAS_BD."""
     if codigo != 0:
         return "con fallos (mira arriba)"
-    total = re.search(r"skipped=(\d+)", salida)
-    saltadas = int(total.group(1)) if total else 0
     # unittest -v escribe «... skipped 'motivo'» por cada una
-    del_sistema = salida.count(f"skipped {SOLO_ARCH_Y_MAC!r}")
-    avisos = saltadas - del_sistema
+    motivos = re.findall(r"\.\.\. skipped (.*)$", salida, re.MULTILINE)
+    avisos = sum(any(palabra in motivo for palabra in PALABRAS_BD) for motivo in motivos)
+    del_sistema = len(motivos) - avisos
     if avisos:
         texto = "1 prueba saltada" if avisos == 1 else f"{avisos} pruebas saltadas"
         return (f"{texto}: es señal de que no conectan con la BD "

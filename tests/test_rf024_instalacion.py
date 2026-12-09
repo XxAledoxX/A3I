@@ -434,6 +434,12 @@ class PruebasConexionApp(_Instalacion):
         run.assert_not_called()
 
 
+def _saltadas(numero: int, motivo: str = "MariaDB no disponible") -> str:
+    """Salida de unittest -v con numero pruebas saltadas por ese motivo."""
+    lineas = "".join(f"test_{i} ... skipped {motivo!r}\n" for i in range(numero))
+    return f"{lineas}\nRan {numero} tests\n\nOK (skipped={numero})\n"
+
+
 class PruebasResumenPruebas(_Instalacion):
 
     def test_resultado(self):
@@ -447,8 +453,8 @@ class PruebasResumenPruebas(_Instalacion):
                 self.assertEqual(instalar.resultado_pruebas(codigo, salida), esperado)
 
     def test_saltadas_no_es_todas_bien(self):
-        for salida, numero in (("OK (skipped=250)\n", "250 pruebas saltadas"),
-                               ("OK (skipped=1, expected failures=1)\n", "1 prueba saltada")):
+        for salida, numero in ((_saltadas(250), "250 pruebas saltadas"),
+                               (_saltadas(1), "1 prueba saltada")):
             with self.subTest(salida=salida):
                 texto = instalar.resultado_pruebas(0, salida)
                 self.assertTrue(texto.startswith(numero))
@@ -456,27 +462,27 @@ class PruebasResumenPruebas(_Instalacion):
                 self.assertNotIn("todas bien", texto)
 
     def test_las_del_sistema_no_avisan(self):
-        sistema = f"... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
-        salida = f"test_a ... ok\ntest_b {sistema}test_c {sistema}\nOK (skipped=2)\n"
+        salida = (f"test_a ... ok\ntest_b ... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
+                  "test_c ... skipped 'Falta openssl'\n\nOK (skipped=2)\n")
         self.assertEqual(instalar.resultado_pruebas(0, salida),
                          "todas bien (2 no aplican en este sistema)")
 
     def test_mezcla_solo_avisa_de_las_otras(self):
         salida = (f"test_a ... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
                   "test_b ... skipped 'MariaDB no disponible'\n"
-                  f"test_c ... skipped {instalar.SOLO_ARCH_Y_MAC!r}\n"
-                  "test_d ... skipped 'MariaDB no disponible'\n"
+                  "test_c ... skipped 'Falta openssl'\n"
+                  "test_d ... skipped 'tech1 está bloqueado: ejecuta ./db/reset_db.sh'\n"
                   "test_e ... skipped 'Falta a3i_simulador (RF-029) o MariaDB'\n"
                   "test_f ... ok\n\nRan 6 tests\n\nOK (skipped=5)\n")
         texto = instalar.resultado_pruebas(0, salida)
+        # Avisan las de MariaDB y reset; las de Windows y openssl no
         self.assertTrue(texto.startswith("3 pruebas saltadas: "))
         self.assertIn("no conectan con la BD", texto)
         self.assertNotIn("todas bien", texto)
 
     def test_el_resumen_cuenta_las_saltadas(self):
         instalador = instalar.Instalador()
-        salida_unittest = subprocess.CompletedProcess(
-            [], 0, None, "Ran 582 tests\n\nOK (skipped=250)\n")
+        salida_unittest = subprocess.CompletedProcess([], 0, None, _saltadas(250))
         with mock.patch.object(instalar.subprocess, "run", return_value=salida_unittest), \
                 mock.patch("sys.stderr", io.StringIO()):
             self._salida(instalador.probar, instalar.Arch())
