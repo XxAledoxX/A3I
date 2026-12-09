@@ -142,9 +142,11 @@ class PruebasPanelSeguridad(unittest.TestCase):
         self.assertEqual(self.panel.barrera.posicion.text(), "Abierta")
         self.assertEqual(self.panel.barrera.boton.text(), "Cerrar barrera")
 
-    def test_boton_de_la_barrera_desactivado(self):
-        self.panel.mostrar_actuadores([actuador("barrera", 0)])
+    def test_boton_de_la_barrera_solo_con_datos(self):
+        # Desde RF-069 abre y cierra; sin datos de la barrera no se puede pulsar
         self.assertFalse(self.panel.barrera.boton.isEnabled())
+        self.panel.mostrar_actuadores([actuador("barrera", 0)])
+        self.assertTrue(self.panel.barrera.boton.isEnabled())
 
     def test_camara_sin_senal(self):
         self.panel.mostrar_actuadores([actuador("camara", estado="a_revisar")])

@@ -1,8 +1,18 @@
 """Panel de Seguridad: detector de llama, barrera y cámara."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
+from app.view.dialogo_accesos import DialogoAccesos
 from app.view.panel_planta import ETIQUETAS_SECTOR, TarjetaVariable, poner_estado
 
 # Estado del equipo: (estado de la etiqueta, texto)
@@ -56,15 +66,20 @@ class TarjetaActuador(QFrame):
 
 
 class TarjetaBarrera(TarjetaActuador):
+    """Emite abrir_pedido o cerrar_pedido según hacia dónde va la barrera."""
+
+    abrir_pedido = Signal()
+    cerrar_pedido = Signal()
+
     def __init__(self) -> None:
         super().__init__("Barrera")
+        self.abriendo = False
         self.posicion = QLabel("—")
         self.posicion.setProperty("tipo", "valor")
-        # Abrir y cerrar llegan con los actuadores; de momento no hace nada
         self.boton = QPushButton("Abrir barrera")
         self.boton.setProperty("tipo", "primario")
         self.boton.setEnabled(False)
-        self.boton.setToolTip("Disponible más adelante")
+        self.boton.clicked.connect(self._pulsar)
         self.layout_tarjeta.insertWidget(1, self.posicion)
         self.layout_tarjeta.addStretch()
         self.layout_tarjeta.addWidget(self.boton)
@@ -72,14 +87,38 @@ class TarjetaBarrera(TarjetaActuador):
 
     def actualizar(self, actuador: dict | None) -> None:
         super().actualizar(actuador)
+        self.boton.setEnabled(actuador is not None)
         if actuador is None:
             return
-        texto = texto_barrera(actuador)
-        self.posicion.setText(texto)
-        self.boton.setText("Cerrar barrera" if texto == "Abierta" else "Abrir barrera")
+        self.posicion.setText(texto_barrera(actuador))
+        # Con la consigna, el botón ya cambia mientras se mueve
+        self.abriendo = actuador.get("consigna", actuador["posicion"]) == 100
+        self.boton.setText("Cerrar barrera" if self.abriendo else "Abrir barrera")
+
+    def _pulsar(self) -> None:
+        if self.abriendo:
+            self.cerrar_pedido.emit()
+        else:
+            self.abrir_pedido.emit()
+
+
+def texto_camara(camara: dict) -> str:
+    return (f"Giro {camara['giro']}° · Inclinación {camara['inclinacion']}° · "
+            f"Zoom {camara['zoom']}x")
+
+
+def _selector(minimo: int, maximo: int, sufijo: str) -> QSpinBox:
+    selector = QSpinBox()
+    selector.setRange(minimo, maximo)
+    selector.setSuffix(sufijo)
+    return selector
 
 
 class TarjetaCamara(TarjetaActuador):
+    """Vídeo y controles de orientación y zoom. Emite mover_pedido(giro, inclinación, zoom)."""
+
+    mover_pedido = Signal(int, int, int)
+
     def __init__(self) -> None:
         super().__init__("Cámara")
         # Aquí irá el vídeo cuando se conecte la cámara
@@ -88,7 +127,43 @@ class TarjetaCamara(TarjetaActuador):
         self.video.setAlignment(Qt.AlignCenter)
         self.video.setMinimumSize(384, 216)
         self.layout_tarjeta.insertWidget(1, self.video, 1)
+
+        # Los límites también los comprueba la BD (023)
+        self.giro = _selector(-90, 90, "°")
+        self.inclinacion = _selector(-30, 30, "°")
+        self.zoom = _selector(1, 4, "x")
+        self.boton_mover = QPushButton("Mover cámara")
+        self.boton_mover.setProperty("tipo", "secundario")
+        self.boton_mover.setEnabled(False)
+        self.boton_mover.clicked.connect(self._pedir_mover)
+        controles = QHBoxLayout()
+        for texto, selector in (("Giro", self.giro), ("Inclinación", self.inclinacion),
+                                ("Zoom", self.zoom)):
+            controles.addWidget(QLabel(texto))
+            controles.addWidget(selector)
+            controles.addSpacing(8)
+        controles.addStretch()
+        controles.addWidget(self.boton_mover)
+        self.layout_tarjeta.insertLayout(2, controles)
+
+        self.orientacion = QLabel()
+        self.orientacion.setProperty("tipo", "nota")
+        self.layout_tarjeta.insertWidget(3, self.orientacion)
         self.actualizar(None)
+
+    def mostrar_camara(self, camara: dict | None) -> None:
+        """Pone los controles en la orientación guardada en la BD."""
+        self.boton_mover.setEnabled(camara is not None)
+        if camara is None:
+            self.orientacion.setText("")
+            return
+        self.giro.setValue(camara["giro"])
+        self.inclinacion.setValue(camara["inclinacion"])
+        self.zoom.setValue(camara["zoom"])
+        self.orientacion.setText(texto_camara(camara))
+
+    def _pedir_mover(self) -> None:
+        self.mover_pedido.emit(self.giro.value(), self.inclinacion.value(), self.zoom.value())
 
 
 class PanelSeguridad(QWidget):
@@ -109,6 +184,12 @@ class PanelSeguridad(QWidget):
         cabecera.addStretch()
         cabecera.addWidget(self.actualizado)
         layout.addLayout(cabecera)
+
+        self.mensaje = QLabel()
+        self.mensaje.setProperty("tipo", "error")
+        self.mensaje.setWordWrap(True)
+        self.mensaje.hide()
+        layout.addWidget(self.mensaje)
 
         self.llama = TarjetaVariable("llama")
         self.barrera = TarjetaBarrera()
@@ -137,6 +218,20 @@ class PanelSeguridad(QWidget):
         por_nombre = {a["nombre"]: a for a in actuadores}
         self.barrera.actualizar(por_nombre.get("barrera"))
         self.camara.actualizar(por_nombre.get("camara"))
+
+    def mostrar_error(self, texto: str) -> None:
+        self.mensaje.setText(texto)
+        self.mensaje.show()
+
+    def ocultar_error(self) -> None:
+        self.mensaje.hide()
+
+    def elegir_acceso(self, accesos: list[dict]) -> int | None:
+        """Pregunta con qué permiso se abre; None si se cancela."""
+        dialogo = DialogoAccesos(self, accesos)
+        if dialogo.exec() != QDialog.Accepted:
+            return None
+        return dialogo.elegido()
 
 
 if __name__ == "__main__":
