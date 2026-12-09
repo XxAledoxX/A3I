@@ -13,9 +13,38 @@ Equipo: Alejandro Dotor, Arturo Fernández y Aarón Peñafiel.
 
 Cada rama de tarea lleva su archivo en `tareas/` con el nombre del alumno y la tarea (`tareas/ALEJANDRO_RF-022.txt`).
 
-## Primera instalación
+## Instalación
 
-1. **Requisitos:** Python 3.14, MariaDB, `openssl` y `bash`.
+Sistemas: Arch, macOS (con Homebrew) y Windows. Desde la raíz del proyecto:
+
+```
+./instalar.sh        # Arch y Mac
+instalar.bat         # Windows
+```
+
+Busca Python 3.14 y MariaDB y, si faltan, pregunta antes de instalarlos. Después crea el `.venv`, el `.env` con 5 contraseñas al azar y los certificados, configura TLS en MariaDB, hace el reset y lanza las pruebas. Al acabar dice cómo entrar a la BD y dónde está el `.env`.
+
+- Si ya hay `.env` y certificados, se conservan; `--nuevo` los cambia todos.
+- `--mostrar-claves` enseña las contraseñas de la app en el resumen.
+- `--en-seco` solo enseña lo que haría.
+- En Windows pide la contraseña de root de MariaDB y no la guarda.
+
+Hay que repetirlo (o hacer el reset) después de cada `git pull` que cambie algo en `db/`.
+
+Para arrancar la app y el simulador a la vez (al cerrar la app, se para el simulador; la salida del simulador queda en `logs/simulador.log`):
+
+```
+./iniciar.sh         # Arch y Mac
+iniciar.bat          # Windows
+```
+
+Con `--sin-simulador` solo abre la app. Si ya hay un simulador en marcha, no lanza otro.
+
+## Instalación a mano
+
+Lo mismo que hace el instalador, paso a paso.
+
+1. **Requisitos:** Python 3.14, MariaDB y `bash`.
 2. **Entorno de Python**, desde la raíz del proyecto:
    ```
    python -m venv .venv
@@ -27,7 +56,7 @@ Cada rama de tarea lleva su archivo en `tareas/` con el nombre del alumno y la t
    ```
    cp .env.example .env
    ```
-4. **Certificados y TLS:** genera los certificados y configura MariaDB con ellos, como explica el apartado [TLS de db/README.md](db/README.md#tls). Se hace una vez en cada equipo.
+4. **Certificados y TLS:** con el `.venv` hecho, genera los certificados y configura MariaDB con ellos, como explica el apartado [TLS de db/README.md](db/README.md#tls). Se hace una vez en cada equipo.
    ```
    ./db/generar_certificados.sh
    ```
