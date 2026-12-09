@@ -28,13 +28,14 @@ DELIMITER //
 
 -- Acciones sobre la planta
 
--- El simulador cambia la posición cada 5 s: solo cuenta una consigna nueva
+-- El simulador cambia la posición cada 5 s: solo cuenta una consigna nueva. La fecha va
+-- en segundos, así que dos órdenes en el mismo segundo se distinguen por el valor
 CREATE TRIGGER registrar_consigna AFTER UPDATE ON actuador
 FOR EACH ROW
 BEGIN
     DECLARE v_nombre VARCHAR(50);
 
-    IF NOT (NEW.fecha_consigna <=> OLD.fecha_consigna) THEN
+    IF NOT (NEW.fecha_consigna <=> OLD.fecha_consigna) OR NEW.consigna <> OLD.consigna THEN
         SELECT nombre INTO v_nombre FROM dispositivo WHERE id_dispositivo = NEW.id_dispositivo;
         -- La apertura ya la apunta la solicitud, con el permiso que se usó
         IF v_nombre = 'barrera' AND NEW.consigna = 0 THEN
@@ -52,7 +53,8 @@ END //
 CREATE TRIGGER registrar_camara AFTER UPDATE ON camara
 FOR EACH ROW
 BEGIN
-    IF NOT (NEW.fecha_cambio <=> OLD.fecha_cambio) THEN
+    IF NOT (NEW.fecha_cambio <=> OLD.fecha_cambio) OR NEW.giro <> OLD.giro
+       OR NEW.inclinacion <> OLD.inclinacion OR NEW.zoom <> OLD.zoom THEN
         CALL a3i_auditoria.apuntar(NEW.id_usuario_cambio, 'mover_camara', 'dispositivo',
                                    NEW.id_dispositivo,
                                    CONCAT('giro ', NEW.giro, ', inclinación ', NEW.inclinacion,
