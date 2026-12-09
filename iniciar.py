@@ -1,4 +1,4 @@
-"""Arranque de A3I (RF-024): el simulador en segundo plano y la app.
+"""Arranque de A3I (RF-023): el simulador en segundo plano y la app.
 
 Lo lanzan iniciar.sh (Arch y Mac) e iniciar.bat (Windows). Comprueba el .env y que MariaDB
 está en marcha; lanza el simulador con su salida en logs/simulador.log (si no hay ya uno),

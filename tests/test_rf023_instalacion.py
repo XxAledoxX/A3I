@@ -1,10 +1,10 @@
-"""RF-024: instalación y arranque en un solo paso.
+"""RF-023: instalación y arranque en un solo paso.
 
 No tocan MariaDB ni la configuración del equipo: las órdenes se simulan y los archivos
 van a carpetas temporales. Las de detectar el simulador lanzan procesos de verdad
 (un Python que espera) y se saltan en Windows.
 
-    python -m unittest -v tests.test_rf024_instalacion
+    python -m unittest -v tests.test_rf023_instalacion
 """
 
 import io

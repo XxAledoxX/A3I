@@ -1,4 +1,4 @@
-"""Instalación de A3I en un solo paso (RF-024), en Arch, Mac y Windows.
+"""Instalación de A3I en un solo paso (RF-023), en Arch, Mac y Windows.
 
 Lo lanzan instalar.sh (Arch y Mac) e instalar.bat (Windows) con Python 3.14. En orden:
 MariaDB, .venv con requirements.txt, .env, certificados, TLS en MariaDB, reset de la BD,
