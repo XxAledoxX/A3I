@@ -22,7 +22,8 @@ BEGIN
            (SELECT COUNT(*) FROM aprobacion a
             WHERE a.id_solicitud = s.id_solicitud AND a.decision = 'aceptada') AS aprobaciones,
            s.estado = 'aceptada' AND s.fase = 'ejecucion'
-               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado
+               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado,
+           o.consigna
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario
     JOIN sector se ON se.id_sector = s.id_sector

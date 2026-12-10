@@ -3,6 +3,7 @@ y lleva los botones de cada alerta a la BD (RF-040)."""
 
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 
 from PySide6.QtCore import Signal
 
@@ -15,6 +16,11 @@ from app.view.vista_alertas import VistaAlertas
 MENSAJE_SIN_CONEXION = "No se ha podido conectar. Inténtalo más tarde."
 
 
+def _pedir_alertas(consulta: dict) -> tuple[list[dict], list[dict], list[dict]]:
+    # El trabajador espera tres listas: las otras dos van vacías
+    return repositorio.alertas_usuario(consulta["id_usuario"], consulta["horas"]), [], []
+
+
 class ControladorAlertas(ControladorPanel):
     """Mismo temporizador, hilo y señales que el panel, pero pide las alertas.
 
@@ -24,10 +30,9 @@ class ControladorAlertas(ControladorPanel):
     alarmas_activas = Signal(list)
 
     def __init__(self, vista: VistaAlertas, id_usuario: int) -> None:
-        self.id_usuario = id_usuario
-        self.horas = config.HORAS_ALERTAS_RESUELTAS
-        # El trabajador espera tres listas: las otras dos van vacías
-        super().__init__(vista, lambda: (self._pedir_alertas(), [], []))
+        # Lo que lee el hilo: solo datos, nada de la pantalla
+        self.consulta = {"id_usuario": id_usuario, "horas": config.HORAS_ALERTAS_RESUELTAS}
+        super().__init__(vista, partial(_pedir_alertas, self.consulta))
         vista.horas_cambiadas.connect(self.cambiar_horas)
         vista.empleados_pedidos.connect(self.pedir_empleados)
         vista.asignacion_pedida.connect(self.asignar)
@@ -38,11 +43,8 @@ class ControladorAlertas(ControladorPanel):
         # RNF-11: la alarma tiene que verse en menos de 2 s
         self.temporizador.setInterval(int(config.SEGUNDOS_REFRESCO_ALERTAS * 1000))
 
-    def _pedir_alertas(self) -> list[dict]:
-        return repositorio.alertas_usuario(self.id_usuario, self.horas)
-
     def cambiar_horas(self, horas: int) -> None:
-        self.horas = horas
+        self.consulta["horas"] = horas
         self.refrescar()
 
     def _mostrar(self, alertas: list[dict], *_) -> None:

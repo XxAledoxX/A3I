@@ -15,7 +15,7 @@ from tests.bd import CUENTA_BLOQUEADA, PruebaConTransaccion, hay_bd
 
 COLUMNAS = {"id_solicitud", "tipo", "prioridad", "estado", "fase", "sector", "dispositivo",
             "motivo", "duracion_min", "fecha_creacion", "fecha_resolucion",
-            "fecha_caducidad", "aprobaciones", "tiempo_agotado"}
+            "fecha_caducidad", "aprobaciones", "tiempo_agotado", "consigna"}
 
 
 @unittest.skipUnless(hay_bd(), "MariaDB no disponible")
