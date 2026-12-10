@@ -32,6 +32,8 @@ class ControladorAlertas(ControladorPanel):
     def __init__(self, vista: VistaAlertas, id_usuario: int) -> None:
         # Lo que lee el hilo: solo datos, nada de la pantalla
         self.consulta = {"id_usuario": id_usuario, "horas": config.HORAS_ALERTAS_RESUELTAS}
+        # Los botones (RF-040) se usan desde la pantalla, no desde el hilo
+        self.id_usuario = id_usuario
         super().__init__(vista, partial(_pedir_alertas, self.consulta))
         vista.horas_cambiadas.connect(self.cambiar_horas)
         vista.empleados_pedidos.connect(self.pedir_empleados)
