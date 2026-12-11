@@ -208,6 +208,7 @@ def alertas_usuario(id_usuario: int,
         "CALL alertas_usuario(%s, %s)", (id_usuario, horas), _credenciales_perfil()
     )
 
+
 # Excepción de Tech con el detector de llama (RF-043), con a3i_tech
 
 def cambiar_estado_llama(id_usuario: int, dispositivo: str, estado: str, motivo: str) -> None:
@@ -215,6 +216,15 @@ def cambiar_estado_llama(id_usuario: int, dispositivo: str, estado: str, motivo:
     _ejecutar(
         "CALL cambiar_estado_llama(%s, %s, %s, %s)", (id_usuario, dispositivo, estado, motivo),
         _credenciales_perfil(),
+    )
+
+
+# Fuego por sector (RF-042), con el usuario de BD del perfil
+
+def fuego_sectores(id_usuario: int) -> list[dict]:
+    """Cada sector con detector de llama y si su última lectura es fuego."""
+    return _consultar_todos(
+        "CALL fuego_sectores(%s)", (id_usuario,), _credenciales_perfil()
     )
 
 
