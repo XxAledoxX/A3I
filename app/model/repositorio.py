@@ -209,6 +209,53 @@ def alertas_usuario(id_usuario: int,
     )
 
 
+# Gestión de alertas (RF-040), con el usuario de BD del perfil. Si no se
+# cumple una regla, llega como ErrorRegla
+
+def empleados_asignables(id_usuario: int, id_alerta: int) -> list[dict]:
+    """A quién puede asignar la alerta el usuario."""
+    return _consultar_todos(
+        "CALL empleados_asignables(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def asignar_alerta(id_usuario: int, id_alerta: int, id_encargado: int) -> None:
+    _ejecutar(
+        "CALL asignar_alerta(%s, %s, %s)", (id_usuario, id_alerta, id_encargado),
+        _credenciales_perfil(),
+    )
+
+
+def terminar_alerta(id_usuario: int, id_alerta: int) -> None:
+    _ejecutar(
+        "CALL terminar_alerta(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def devolver_alerta(id_usuario: int, id_alerta: int, motivo: str) -> None:
+    _ejecutar(
+        "CALL devolver_alerta(%s, %s, %s)", (id_usuario, id_alerta, motivo),
+        _credenciales_perfil(),
+    )
+
+
+def resolver_alerta(id_usuario: int, id_alerta: int) -> None:
+    _ejecutar(
+        "CALL resolver_alerta(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def crear_solicitud_alerta(id_usuario: int, id_alerta: int, prioridad: str, motivo: str,
+                           duracion_min: int) -> int:
+    """Solicitud de revisión del sensor de la alerta, ligada a ella. Devuelve su id."""
+    fila = _consultar_uno(
+        "CALL crear_solicitud_alerta(%s, %s, %s, %s, %s)",
+        (id_usuario, id_alerta, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
 # Excepción de Tech con el detector de llama (RF-043), con a3i_tech
 
 def cambiar_estado_llama(id_usuario: int, dispositivo: str, estado: str, motivo: str) -> None:

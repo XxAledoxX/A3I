@@ -7,6 +7,7 @@ Lo de la BD está en test_rf006_notificacion.py.
     python -m unittest -v tests.test_rf006_aviso_app
 """
 
+import gc
 import os
 import time
 import unittest
@@ -99,6 +100,8 @@ class PruebasControlador(unittest.TestCase):
         self.repositorio.mis_notificaciones.return_value = [aviso(1)]
         self.controlador = ControladorAvisos(self.ventana, 9)
         self.controlador.avisos.connect(self.ventana.mostrar_avisos)
+        # Primero se para el hilo y luego se recoge la basura; si no, PySide6 se puede caer
+        self.addCleanup(gc.collect)
         self.addCleanup(self.controlador.parar)
 
     def test_pide_los_avisos_del_usuario(self):
