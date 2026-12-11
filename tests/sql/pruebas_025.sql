@@ -59,12 +59,27 @@ UPDATE dispositivo SET estado = 'mantenimiento' WHERE nombre = 'humidificador';
 UPDATE usuario SET intentos_fallidos = intentos_fallidos + 1 WHERE id_usuario = @cien1;
 UPDATE usuario SET estado = 'bloqueado' WHERE id_usuario = @cien1;
 
+-- 13-17. Gestión de una alerta: asignar, terminar, devolver, terminar y resolver
+SET @jefe_cien = (SELECT id_usuario FROM usuario WHERE login = 'jefe_cien');
+SET @var = (SELECT id_variable FROM variable WHERE nombre = 'temperatura_ambiente');
+INSERT INTO alerta (id_variable, tipo, id_lectura)
+VALUES (@var, 'aviso', (SELECT MAX(id_lectura) FROM a3i_lecturas.lectura WHERE id_variable = @var));
+SET @al = LAST_INSERT_ID();
+UPDATE alerta SET estado = 'en_curso', id_encargado = @cien1, id_asignador = @jefe_cien,
+       fecha_asignacion = NOW() WHERE id_alerta = @al;
+UPDATE alerta SET estado = 'por_revisar', fecha_terminada = NOW() WHERE id_alerta = @al;
+UPDATE alerta SET estado = 'en_curso', motivo_devolucion = 'Falta revisar el sensor',
+       fecha_terminada = NULL WHERE id_alerta = @al;
+UPDATE alerta SET estado = 'por_revisar', fecha_terminada = NOW() WHERE id_alerta = @al;
+UPDATE alerta SET estado = 'resuelta', id_revisor = @jefe_cien, fecha_resolucion = NOW()
+WHERE id_alerta = @al;
+
 SELECT accion, login, perfil, objeto, id_objeto, detalle
 FROM a3i_auditoria.registro
 WHERE id_registro > @inicio
 ORDER BY id_registro;
 
-SELECT 'Filas nuevas (tienen que ser 11)' AS paso, COUNT(*) AS filas
+SELECT 'Filas nuevas (tienen que ser 16)' AS paso, COUNT(*) AS filas
 FROM a3i_auditoria.registro WHERE id_registro > @inicio;
 
 ROLLBACK;

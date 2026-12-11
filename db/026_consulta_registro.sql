@@ -1,10 +1,11 @@
 -- Consulta del registro por perfil (RF-089, HU-06). Solo lectura: el procedimiento
 -- lee con los permisos de quien lo crea, y los usuarios de la app siguen sin poder
 -- hacer SELECT en la tabla. Cada consulta queda apuntada en el propio registro
---   Científicos: lo que hacen, las consignas, el estado de los dispositivos y las
---                solicitudes de su perfil (también las que han aprobado)
---   Seguridad:   lo que hacen y los accesos (barrera, cámara, logins fallidos y
---                acceso_sector); jefes y subjefes, además, las cuentas y los niveles
+--   Científicos: lo que hacen, las consignas, el estado de los dispositivos, la gestión
+--                de las alertas (menos la llama) y las solicitudes de su perfil (también
+--                las que han aprobado)
+--   Seguridad:   lo que hacen, la gestión de las alertas de la llama y los accesos
+--                (barrera, cámara, logins fallidos y acceso_sector); jefes y subjefes, además, las cuentas y los niveles
 --   Tech:        lo que hacen y las solicitudes de su perfil
 
 SET NAMES utf8mb4;
@@ -25,11 +26,13 @@ BEGIN
     SELECT r.perfil = v_perfil
            OR (v_perfil = 'cientificos'
                AND (r.accion IN ('fijar_consigna', 'cambiar_estado_dispositivo')
-                    OR sol.perfil = 'cientificos'))
+                    OR sol.perfil = 'cientificos'
+                    OR (r.objeto = 'alerta' AND var.nombre <> 'llama')))
            OR (v_perfil = 'seguridad'
                AND (r.accion IN ('abrir_barrera', 'cerrar_barrera', 'mover_camara',
                                  'login_fallido')
                     OR s.tipo = 'acceso_sector'
+                    OR (r.objeto = 'alerta' AND var.nombre = 'llama')
                     OR (v_rango IN ('jefe_perfil', 'subjefe_perfil')
                         AND r.accion IN ('bloquear_cuenta', 'activar_cuenta',
                                          'desactivar_cuenta', 'cambiar_nivel'))))
@@ -38,6 +41,8 @@ BEGIN
     FROM registro r
     LEFT JOIN a3i.solicitud s ON r.objeto = 'solicitud' AND s.id_solicitud = r.id_objeto
     LEFT JOIN a3i.usuario sol ON sol.id_usuario = s.id_solicitante
+    LEFT JOIN a3i.alerta al ON r.objeto = 'alerta' AND al.id_alerta = r.id_objeto
+    LEFT JOIN a3i.variable var ON var.id_variable = al.id_variable
     WHERE r.id_registro = p_id_registro;
 
     RETURN IFNULL(v_puede, FALSE);
