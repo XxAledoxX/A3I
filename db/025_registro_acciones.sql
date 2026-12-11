@@ -73,6 +73,30 @@ BEGIN
     END IF;
 END //
 
+-- Gestión de las alertas (RF-040, 020): quién la hace está en la propia alerta.
+-- Al devolverla no se guarda quién la devuelve: sale sin usuario, con el motivo
+CREATE TRIGGER registrar_alerta AFTER UPDATE ON alerta
+FOR EACH ROW
+BEGIN
+    IF NEW.estado <> OLD.estado THEN
+        IF OLD.estado = 'pendiente' AND NEW.estado = 'en_curso' THEN
+            CALL a3i_auditoria.apuntar(NEW.id_asignador, 'asignar_alerta', 'alerta',
+                                       NEW.id_alerta,
+                                       CONCAT('Encargado: ', (SELECT login FROM usuario
+                                                              WHERE id_usuario = NEW.id_encargado)));
+        ELSEIF OLD.estado = 'en_curso' AND NEW.estado = 'por_revisar' THEN
+            CALL a3i_auditoria.apuntar(NEW.id_encargado, 'terminar_alerta', 'alerta',
+                                       NEW.id_alerta, NULL);
+        ELSEIF OLD.estado = 'por_revisar' AND NEW.estado = 'en_curso' THEN
+            CALL a3i_auditoria.apuntar(NULL, 'devolver_alerta', 'alerta', NEW.id_alerta,
+                                       NEW.motivo_devolucion);
+        ELSEIF NEW.estado = 'resuelta' THEN
+            CALL a3i_auditoria.apuntar(NEW.id_revisor, 'resolver_alerta', 'alerta',
+                                       NEW.id_alerta, NULL);
+        END IF;
+    END IF;
+END //
+
 -- Ciclo de solicitudes y permisos
 
 CREATE TRIGGER registrar_solicitud_nueva AFTER INSERT ON solicitud
