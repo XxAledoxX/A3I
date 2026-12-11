@@ -39,10 +39,12 @@ def barrera(consigna: int, posicion: int, movimiento: str = "inmovil") -> dict:
 class PruebasTarjetas(unittest.TestCase):
     def setUp(self):
         self.panel = PanelSeguridad("Cámaras")
-        self.abrir, self.cerrar, self.mover = [], [], []
-        self.panel.barrera.abrir_pedido.connect(lambda: self.abrir.append(True))
-        self.panel.barrera.cerrar_pedido.connect(lambda: self.cerrar.append(True))
-        self.panel.camara.mover_pedido.connect(lambda *v: self.mover.append(v))
+        # Las lambdas no capturan self: si no, panel y prueba quedan en un ciclo
+        # que Python libera al salir, cuando Qt ya no está, y se cae
+        abrir, cerrar, mover = self.abrir, self.cerrar, self.mover = [], [], []
+        self.panel.barrera.abrir_pedido.connect(lambda: abrir.append(True))
+        self.panel.barrera.cerrar_pedido.connect(lambda: cerrar.append(True))
+        self.panel.camara.mover_pedido.connect(lambda *v: mover.append(v))
 
     def test_sin_datos_no_se_pulsa(self):
         self.assertFalse(self.panel.barrera.boton.isEnabled())
