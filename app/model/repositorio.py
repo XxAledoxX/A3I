@@ -367,6 +367,19 @@ def mover_camara(id_usuario: int, giro: int, inclinacion: int, zoom: int) -> Non
     )
 
 
+# Alarmas de acceso (RF-071), con el usuario de BD del perfil
+
+def alarmas_acceso(id_usuario: int) -> list[dict]:
+    """Sin atender primero, por prioridad; y las atendidas en las últimas 24 h."""
+    return _consultar_todos("CALL alarmas_acceso(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def atender_alarma_acceso(id_usuario: int, id_alarma: int) -> None:
+    _ejecutar(
+        "CALL atender_alarma_acceso(%s, %s)", (id_usuario, id_alarma), _credenciales_perfil()
+    )
+
+
 # Registro de auditoría (RF-089), con el usuario de BD del perfil
 
 def consultar_registro(id_usuario: int, login: str | None = None, accion: str | None = None,

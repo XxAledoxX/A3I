@@ -5,9 +5,9 @@
 #show table: it => block(breakable: false, it)
 
 #show: documento.with(cabecera: "Proyecto de Ingeniería I · Manual de usuario",
-                      titulo: "Avisos, barrera, cámara y registro")
+                      titulo: "Avisos, barrera, cámara, alarmas de acceso y registro")
 
-Cómo se usan las pantallas de los RF-006, 064, 065, 069 y 089. Las capturas son de la
+Cómo se usan las pantallas de los RF-006, 064, 065, 069, 071 y 089. Las capturas son de la
 cuenta `jefe_seg` (jefe de perfil de Seguridad) con datos de prueba.
 
 == 1. Aviso de cuentas bloqueadas
@@ -76,7 +76,32 @@ zoom (de 1x a 4x) y pulsa «Mover cámara». Debajo se ve la orientación guarda
 #nota[Hasta el segundo semestre no hay cámara real: el vídeo es una escena dibujada. Si
 se ponen fotos de la maqueta en `app/view/video/`, se ven en su lugar.]
 
-== 4. Registro
+== 4. Alarmas de acceso
+
+*Quién las ve:* Seguridad, en «Puertas y accesos».
+
+Hay tres tipos. Las dos primeras salen solas al cambiar el estado del equipo:
+
+#tabla(
+  columnas: (1.2fr, 0.8fr, 2.2fr),
+  cabeceras: ("Alarma", "Prioridad", "Cuándo salta"),
+  mono-primera: false,
+  ([Cámara sin conexión], [Alta], [La cámara pasa a «Sin conexión».]),
+  ([Barrera en fallo], [Alta], [La barrera pasa a «A revisar» o «Sin conexión».]),
+  ([Intento de acceso denegado], [Media], [Se intenta abrir la barrera con un permiso que no
+   vale: caducado, ya usado o terminado. Cada intento da una alarma.]),
+)
+
+Arriba salen las que están sin atender, las de prioridad alta primero. Cuando te hayas
+ocupado de una, pulsa «Marcar como atendida»: queda apuntado quién y a qué hora, y la
+alarma pasa abajo, donde se ve durante 24 horas. La lista se actualiza cada 5 segundos.
+
+#image("capturas/puertas-accesos.png", width: 100%)
+
+#nota[Si otro compañero ya la ha atendido, sale «La alarma ya está atendida» y la lista
+se pone al día.]
+
+== 5. Registro
 
 *Quién lo ve:* todos, en «Registro». Es de solo lectura: nadie puede cambiar ni borrar
 lo que hay apuntado.
@@ -90,8 +115,8 @@ perfil ve su parte:
   mono-primera: false,
   ([Científicos], [Lo que hacen, las consignas de los actuadores, los cambios de estado de
    los dispositivos y las solicitudes de su perfil, también las que han aprobado.]),
-  ([Seguridad], [Lo que hacen y los accesos: barrera, cámara, inicios de sesión fallidos y
-   solicitudes de acceso a un sector. Los jefes y subjefes, además, los bloqueos y
+  ([Seguridad], [Lo que hacen y los accesos: barrera, cámara, inicios de sesión fallidos,
+   alarmas de acceso y solicitudes de acceso a un sector. Los jefes y subjefes, además, los bloqueos y
    activaciones de cuentas y los cambios de nivel.]),
   ([Tech], [Lo que hacen y las solicitudes de su perfil.]),
 )

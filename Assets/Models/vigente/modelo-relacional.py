@@ -1,4 +1,4 @@
-"""Genera modelo-relacional.dot (modelo relacional del Sprint 3) y el PNG."""
+"""Genera modelo-relacional.dot (modelo relacional del Sprint 4) y el PNG."""
 import subprocess
 from pathlib import Path
 
@@ -90,10 +90,14 @@ TABLAS = {
             ("FK", "id_dispositivo", "INT, NULL → dispositivo(id_dispositivo)"),
             ("FK", "id_usuario", "INT, NULL → usuario(id_usuario)"),
             ("", "fecha_uso", "DATETIME, NULL"),
+            ("", "consigna", "TINYINT UNSIGNED, NULL"),
+            ("", "fecha_orden", "DATETIME, NULL"),
             ("UQ", "", "(id_solicitud)"),
             ("UQ", "", "(id_solicitud, id_dispositivo)"),
             ("UQ", "", "(id_solicitud, id_usuario)"),
             ("CHECK", "", "(id_dispositivo IS NULL) &lt;&gt; (id_usuario IS NULL)"),
+            ("CHECK", "", "consigna IS NULL OR<BR ALIGN='LEFT'/>(consigna &lt;= 100 AND id_dispositivo IS NOT NULL)"),
+            ("CHECK", "", "fecha_orden IS NULL OR consigna IS NOT NULL"),
         ],
         "aprobacion": [
             ("PK, FK", "id_solicitud", "INT → solicitud(id_solicitud)"),
@@ -141,6 +145,23 @@ TABLAS = {
             ("IDX", "(id_variable, fecha_hora)", "índice para la última lectura y los rangos"),
         ],
     },
+    "a3i_auditoria": {
+        "registro": [
+            ("PK", "id_registro", "BIGINT UNSIGNED, AUTO_INCREMENT"),
+            ("", "fecha", "DATETIME(3), NOT NULL,<BR ALIGN='LEFT'/>DEFAULT CURRENT_TIMESTAMP(3)"),
+            ("", "id_usuario", "INT, NULL (sin FK)"),
+            ("", "login", "VARCHAR(30), NULL"),
+            ("", "perfil", "ENUM('cientificos', 'seguridad', 'tech'), NULL"),
+            ("", "accion", "VARCHAR(40), NOT NULL"),
+            ("", "objeto", "VARCHAR(30), NULL"),
+            ("", "id_objeto", "INT, NULL"),
+            ("", "detalle", "VARCHAR(500), NULL"),
+            ("CHECK", "", "accion &lt;&gt; ''"),
+            ("CHECK", "", "id_objeto IS NULL OR objeto IS NOT NULL"),
+            ("IDX", "(fecha)", "índice por fecha"),
+            ("IDX", "(id_usuario, fecha)", "índice por usuario y fecha"),
+        ],
+    },
 }
 
 # (tabla, columna FK, tabla destino, columna PK)
@@ -185,6 +206,7 @@ OPCIONALES = {
 SIN_FK = [
     ("alerta", "id_lectura", "lectura", "id_lectura"),
     ("alerta", "id_lectura_alarma", "lectura", "id_lectura"),
+    ("registro", "id_usuario", "usuario", "id_usuario"),
 ]
 
 
