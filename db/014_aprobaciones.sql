@@ -50,7 +50,7 @@ CREATE PROCEDURE por_aprobar(IN p_id_usuario INT)
 BEGIN
     SELECT s.id_solicitud, s.tipo, s.prioridad, sol.nombre AS solicitante,
            se.nombre AS sector, d.nombre AS dispositivo, s.motivo, s.duracion_min,
-           s.fecha_creacion
+           s.fecha_creacion, o.consigna
     FROM usuario u
     JOIN solicitud s ON s.estado = 'pendiente'
     JOIN usuario sol ON sol.id_usuario = s.id_solicitante
