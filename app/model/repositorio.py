@@ -275,6 +275,24 @@ def fuego_sectores(id_usuario: int) -> list[dict]:
     )
 
 
+# Estado de los equipos (RF-048 a RF-052), con el usuario de BD del perfil
+
+def equipos_revisables(id_usuario: int) -> list[dict]:
+    """Equipos que el usuario puede marcar «a revisar», con su estado."""
+    return _consultar_todos(
+        "CALL equipos_revisables(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def marcar_a_revisar(id_usuario: int, dispositivo: str, motivo: str) -> int:
+    """Marca el equipo y crea la solicitud de revisión. Devuelve su id."""
+    fila = _consultar_uno(
+        "CALL marcar_a_revisar(%s, %s, %s)", (id_usuario, dispositivo, motivo),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
 # Avisos (RF-006), con el usuario de BD del perfil
 
 def mis_notificaciones(id_usuario: int) -> list[dict]:

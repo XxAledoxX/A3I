@@ -154,8 +154,11 @@ class PanelEquipos(QWidget):
         # Apagado el botón del estado que ya tiene
         detector = next((e for e in equipos if e["nombre"] == DETECTOR_LLAMA), None)
         self.caja_llama.setVisible(detector is not None)
+        # Sin conexión se calcula al leer: el detector sigue guardado como operativo
+        actual = detector and ("operativo" if detector["estado"] == "sin_conexion"
+                               else detector["estado"])
         for estado, boton in self.botones_llama.items():
-            boton.setEnabled(detector is not None and detector["estado"] != estado)
+            boton.setEnabled(detector is not None and actual != estado)
 
     def _crear_filas(self, equipos: list[dict]) -> None:
         # Borra todo menos el título y el aviso de sin datos
