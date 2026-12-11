@@ -182,7 +182,8 @@ class PruebasLecturas(PruebasBase):
     def test_columnas_de_ultimas_lecturas(self):
         fila = _llamar("ultimas_lecturas", self.ids["cientifico1"], "cientificos")[0]
         self.assertEqual(set(fila), {"variable", "unidad", "valor", "fecha_hora",
-                                     "minimo_normal", "maximo_normal", "sector", "estado"})
+                                     "minimo_normal", "maximo_normal", "sector", "estado",
+                                     "estado_equipo"})
 
 
 class PruebasSuplantacion(PruebasBase):
