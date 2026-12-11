@@ -1,6 +1,6 @@
 """Alarmas de acceso de Seguridad, en «Puertas y accesos» (RF-071, HU-21)."""
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -21,11 +21,12 @@ ETIQUETAS_TIPO = {
 # Prioridad: (estado de la etiqueta, texto)
 PRIORIDADES = {"alta": ("alarma", "Prioridad alta"), "media": ("aviso", "Prioridad media")}
 MENSAJE_SIN_ALARMAS = "No hay alarmas de acceso."
+ETIQUETAS_DISPOSITIVO = {"camara": "Cámara", "barrera": "Barrera"}
 
 
 def texto_alarma(alarma: dict) -> str:
     sector = ETIQUETAS_SECTOR.get(alarma["sector"], alarma["sector"])
-    partes = [alarma["fecha"].strftime("%d/%m/%Y %H:%M:%S"), alarma["dispositivo"].capitalize(),
+    partes = [alarma["fecha"].strftime("%d/%m/%Y %H:%M:%S"), ETIQUETAS_DISPOSITIVO.get(alarma["dispositivo"], alarma["dispositivo"]),
               sector]
     if alarma["usuario"]:
         partes.append(f"por {alarma['usuario']}")
@@ -61,7 +62,7 @@ class TarjetaAlarma(QFrame):
             poner_estado(self.estado, "neutro", f"Atendida por {alarma['atendida_por']} a las {hora}")
         else:
             poner_estado(self.estado, *PRIORIDADES[alarma["prioridad"]])
-        layout.addWidget(self.estado)
+        layout.addWidget(self.estado, 0, Qt.AlignVCenter)
 
         self.boton: QPushButton | None = None
         if not alarma["atendida_por"]:
