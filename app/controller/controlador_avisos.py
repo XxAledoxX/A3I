@@ -1,10 +1,17 @@
 """Controlador de los avisos de cuentas bloqueadas (RF-006)."""
 
+from functools import partial
+
 from PySide6.QtCore import Signal
 
 from app.controller.controlador_panel import ControladorPanel
 from app.model import repositorio
 from app.model.repositorio import ErrorBaseDatos
+
+
+def _pedir_avisos(id_usuario: int) -> tuple[list[dict], list[dict], list[dict]]:
+    # El trabajador espera tres listas: las otras dos van vacías
+    return repositorio.mis_notificaciones(id_usuario), [], []
 
 
 class ControladorAvisos(ControladorPanel):
@@ -17,11 +24,8 @@ class ControladorAvisos(ControladorPanel):
 
     def __init__(self, ventana, id_usuario: int) -> None:
         self.id_usuario = id_usuario
-        # El trabajador espera tres listas: las otras dos van vacías
-        super().__init__(ventana, lambda: (self._pedir_avisos(), [], []))
-
-    def _pedir_avisos(self) -> list[dict]:
-        return repositorio.mis_notificaciones(self.id_usuario)
+        # Lo que corre en el hilo solo recibe el id, nada de la pantalla
+        super().__init__(ventana, partial(_pedir_avisos, id_usuario))
 
     def marcar_leido(self, id_notificacion: int) -> None:
         try:

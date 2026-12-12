@@ -78,6 +78,8 @@ erDiagram
         int id_dispositivo FK "uno de los dos"
         int id_usuario FK "uno de los dos"
         datetime fecha_uso
+        tinyint consigna "acción restringida"
+        datetime fecha_orden
     }
     ALTA_USUARIO {
         int id_solicitud PK, FK
@@ -112,6 +114,17 @@ erDiagram
         datetime fecha
         boolean leida
     }
+    REGISTRO {
+        bigint id_registro PK
+        datetime fecha
+        int id_usuario "sin FK"
+        varchar login
+        enum perfil
+        varchar accion
+        varchar objeto
+        int id_objeto
+        varchar detalle
+    }
 
     USUARIO }o--|| SECTOR : pertenece
     DISPOSITIVO }o--|| SECTOR : pertenece
@@ -139,3 +152,5 @@ erDiagram
 
     USUARIO ||--o{ NOTIFICACION : recibe
     USUARIO ||--o{ NOTIFICACION : provoca
+
+    USUARIO |o..o{ REGISTRO : "aparece en (sin FK)"

@@ -81,6 +81,14 @@ def estado_mostrado(estado: str, fase: str | None, agotado=False) -> tuple[str, 
     return COLORES_ESTADO.get(estado, "neutro"), ETIQUETAS_ESTADO.get(estado, estado)
 
 
+def texto_dispositivo(nombre: str | None, consigna: int | None) -> str:
+    """Columna Dispositivo: en la acción restringida, con la consigna pedida (RF-058)."""
+    if not nombre:
+        return "—"
+    etiqueta = ETIQUETAS_DISPOSITIVO.get(nombre, nombre)
+    return f"{etiqueta} · {consigna} %" if consigna is not None else etiqueta
+
+
 def _celda(texto: str) -> QTableWidgetItem:
     celda = QTableWidgetItem(texto)
     celda.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -351,11 +359,10 @@ class VistaSolicitudes(QWidget):
         self.vacia.setVisible(not filas)
         self.tabla.setRowCount(len(filas))
         for i, fila in enumerate(filas):
-            dispositivo = fila["dispositivo"]
             textos = [
                 fila["fecha_creacion"].strftime("%d/%m/%Y %H:%M"),
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
-                ETIQUETAS_DISPOSITIVO.get(dispositivo, dispositivo) if dispositivo else "—",
+                texto_dispositivo(fila["dispositivo"], fila.get("consigna")),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
             ]
             for j, texto in enumerate(textos):

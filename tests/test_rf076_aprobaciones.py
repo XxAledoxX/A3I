@@ -18,7 +18,7 @@ from app.model.repositorio import ErrorRegla
 from tests.bd import LOGINS_PRUEBA, PruebaConTransaccion, hay_bd
 
 COLUMNAS = {"id_solicitud", "tipo", "prioridad", "solicitante", "sector", "dispositivo",
-            "motivo", "duracion_min", "fecha_creacion"}
+            "motivo", "duracion_min", "fecha_creacion", "consigna"}
 
 
 @unittest.skipUnless(hay_bd(), "MariaDB no disponible")

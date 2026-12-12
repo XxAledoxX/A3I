@@ -14,3 +14,6 @@ db/certificados/
 
 Assets/Models/vigente/*.svg
 Assets/Models/vigente/modelo-relacional.dot
+
+# Salida del simulador lanzado por iniciar.py
+logs/

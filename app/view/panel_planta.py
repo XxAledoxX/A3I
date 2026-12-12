@@ -29,6 +29,14 @@ ORDEN_SECTORES = ["general", "cientifico", "critico"]
 COLUMNAS = 4
 
 
+# Estado del sensor que se enseña en la tarjeta (RF-052); operativo no se enseña
+ESTADOS_EQUIPO = {
+    "a_revisar": ("aviso", "Equipo a revisar"),
+    "mantenimiento": ("neutro", "En mantenimiento"),
+    "sin_conexion": ("neutro", "Sin conexión"),
+}
+
+
 def estado_lectura(lectura: dict | None) -> tuple[str, str]:
     """Devuelve el estado de la etiqueta (ok, aviso, alarma, neutro) y su texto.
 
@@ -105,9 +113,13 @@ class TarjetaVariable(QFrame):
         self.detalle = QLabel()
         self.detalle.setProperty("tipo", "nota")
         self.estado = QLabel()
+        # Estado del sensor (RF-052): solo sale si no está operativo
+        self.equipo = QLabel()
+        self.equipo.hide()
 
         fila_estado = QHBoxLayout()
         fila_estado.addWidget(self.estado)
+        fila_estado.addWidget(self.equipo)
         fila_estado.addStretch()
 
         layout.addWidget(nombre)
@@ -118,6 +130,10 @@ class TarjetaVariable(QFrame):
 
     def actualizar(self, lectura: dict | None) -> None:
         poner_estado(self.estado, *estado_lectura(lectura))
+        equipo = (lectura or {}).get("estado_equipo")
+        self.equipo.setVisible(equipo in ESTADOS_EQUIPO)
+        if equipo in ESTADOS_EQUIPO:
+            poner_estado(self.equipo, *ESTADOS_EQUIPO[equipo])
         if lectura is not None and lectura.get("valor") is not None:
             self.valor.setText(texto_valor(lectura))
             self.detalle.setText(texto_detalle(lectura))

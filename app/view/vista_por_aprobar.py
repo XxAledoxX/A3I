@@ -15,9 +15,8 @@ from PySide6.QtWidgets import (
 )
 
 from app.view.dialogo_contrasena import pedir_contrasena
-from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import ETIQUETAS_SECTOR
-from app.view.vista_solicitudes import ETIQUETAS_TIPO, PRIORIDADES, _celda
+from app.view.vista_solicitudes import ETIQUETAS_TIPO, PRIORIDADES, _celda, texto_dispositivo
 
 ETIQUETAS_PRIORIDAD = dict(PRIORIDADES)
 
@@ -100,14 +99,13 @@ class VistaPorAprobar(QWidget):
         self.vacia.setVisible(not filas)
         self.tabla.setRowCount(len(filas))
         for i, fila in enumerate(filas):
-            dispositivo = fila["dispositivo"]
             textos = [
                 fila["fecha_creacion"].strftime("%d/%m/%Y %H:%M"),
                 ETIQUETAS_PRIORIDAD.get(fila["prioridad"], fila["prioridad"]),
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
                 fila["solicitante"],
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
-                ETIQUETAS_DISPOSITIVO.get(dispositivo, dispositivo) if dispositivo else "—",
+                texto_dispositivo(fila["dispositivo"], fila.get("consigna")),
                 f"{fila['duracion_min']} min",
                 fila["motivo"],
             ]
