@@ -1,6 +1,6 @@
 """Avisos a los jefes: cuentas bloqueadas (RF-006) y cambios en el detector de llama (RF-043)."""
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -60,6 +60,8 @@ class DialogoAvisos(QDialog):
         layout = QHBoxLayout(fila)
         layout.setContentsMargins(0, 0, 0, 0)
         texto = QLabel(texto_aviso(aviso))
+        # El motivo lo escribe otra persona: que Qt no lo lea como HTML
+        texto.setTextFormat(Qt.PlainText)
         texto.setWordWrap(True)
         boton = QPushButton("Marcar como leído")
         boton.setProperty("tipo", "secundario")
