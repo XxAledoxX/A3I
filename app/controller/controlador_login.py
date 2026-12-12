@@ -9,7 +9,9 @@ from app import config
 from app.controller.controlador_actuadores import ControladorActuadores
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_avisos import ControladorAvisos
+from app.controller.controlador_fuego import ControladorFuego
 from app.controller.controlador_historico import ControladorHistorico
+from app.controller.controlador_llama import ControladorLlama
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
 from app.controller.controlador_por_aprobar import ControladorPorAprobar
@@ -61,6 +63,8 @@ class ControladorLogin:
         self.controlador_actuadores: ControladorActuadores | None = None
         self.controlador_seguridad: ControladorSeguridad | None = None
         self.controlador_avisos: ControladorAvisos | None = None
+        self.controlador_llama: ControladorLlama | None = None
+        self.controlador_fuego: ControladorFuego | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -131,6 +135,8 @@ class ControladorLogin:
             )
             self.controlador_alertas.iniciar()
         self.iniciar_avisos(usuario)
+        self.iniciar_fuego(usuario)
+        self.iniciar_llama(usuario)
 
     def iniciar_avisos(self, usuario: Usuario) -> None:
         """Avisos de cuentas bloqueadas en la cabecera, solo para jefes y subjefes de perfil."""
@@ -142,6 +148,22 @@ class ControladorLogin:
         ventana.marcar_aviso_pedido.connect(self.controlador_avisos.marcar_leido)
         self._avisar_sin_conexion(self.controlador_avisos)
         self.controlador_avisos.iniciar()
+
+    def iniciar_llama(self, usuario: Usuario) -> None:
+        """Botones del detector de llama en el panel de Tech (RF-043)."""
+        panel = self.ventana_principal.panel
+        if not hasattr(panel, "cambio_llama_pedido"):
+            return
+        refrescar = self.controlador_panel.refrescar if self.controlador_panel else None
+        self.controlador_llama = ControladorLlama(panel, usuario.id_usuario, refrescar)
+
+    def iniciar_fuego(self, usuario: Usuario) -> None:
+        """Aviso de fuego en la cabecera para los tres perfiles (RF-042)."""
+        ventana = self.ventana_principal
+        self.controlador_fuego = ControladorFuego(ventana, usuario.id_usuario)
+        self.controlador_fuego.sectores_con_fuego.connect(ventana.mostrar_fuego)
+        self._avisar_sin_conexion(self.controlador_fuego)
+        self.controlador_fuego.iniciar()
 
     def iniciar_refresco(self, usuario: Usuario) -> None:
         """Pide los datos del panel cada pocos segundos (RF-017) con su usuario."""
@@ -186,6 +208,7 @@ class ControladorLogin:
         self.controlador_por_aprobar = None
         self.controlador_permisos = None
         self.controlador_actuadores = None
+        self.controlador_llama = None
         self.controlador_seguridad = None
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
@@ -193,6 +216,9 @@ class ControladorLogin:
         if self.controlador_avisos is not None:
             self.controlador_avisos.parar()
             self.controlador_avisos = None
+        if self.controlador_fuego is not None:
+            self.controlador_fuego.parar()
+            self.controlador_fuego = None
         autenticacion.cerrar_sesion()
 
     def cerrar_sesion(self) -> None:

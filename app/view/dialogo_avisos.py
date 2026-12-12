@@ -1,4 +1,4 @@
-"""Lista de cuentas bloqueadas que avisan a los jefes (RF-006)."""
+"""Avisos a los jefes: cuentas bloqueadas (RF-006) y cambios en el detector de llama (RF-043)."""
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -16,7 +16,11 @@ MENSAJE_SIN_AVISOS = "No hay avisos pendientes."
 
 def texto_aviso(aviso: dict) -> str:
     fecha = aviso["fecha"].strftime("%d/%m/%Y %H:%M")
-    return f"Cuenta bloqueada: {aviso['nombre_afectado']} ({aviso['login_afectado']}) · {fecha}"
+    quien = f"{aviso['nombre_afectado']} ({aviso['login_afectado']})"
+    # Cambios de Tech en el detector de llama (RF-043): el afectado es quien lo cambió
+    if aviso["tipo"] == "cambio_llama":
+        return f"Detector de llama · {aviso.get('detalle') or ''} · {quien} · {fecha}"
+    return f"Cuenta bloqueada: {quien} · {fecha}"
 
 
 class DialogoAvisos(QDialog):
@@ -26,7 +30,7 @@ class DialogoAvisos(QDialog):
 
     def __init__(self, padre: QWidget | None, avisos: list[dict]) -> None:
         super().__init__(padre)
-        self.setWindowTitle("Avisos de cuentas")
+        self.setWindowTitle("Avisos")
         self.setMinimumWidth(520)
 
         self.layout_avisos = QVBoxLayout(self)
@@ -36,6 +40,7 @@ class DialogoAvisos(QDialog):
         explicacion = QLabel("Estas cuentas se han bloqueado por demasiados intentos fallidos. "
                              "Para desbloquearlas hace falta una solicitud.")
         explicacion.setWordWrap(True)
+        explicacion.setVisible(any(a["tipo"] == "bloqueo_cuenta" for a in avisos))
         self.layout_avisos.addWidget(explicacion)
 
         self.filas: dict[int, QFrame] = {}

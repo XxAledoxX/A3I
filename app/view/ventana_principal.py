@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from app.view.dialogo_avisos import DialogoAvisos
 from app.view.panel_equipos import PanelEquipos
-from app.view.panel_planta import ETIQUETAS_VARIABLE, PanelPlanta
+from app.view.panel_planta import ETIQUETAS_SECTOR, ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
 from app.view.vista_actuadores import VistaActuadores
 from app.view.vista_alertas import VistaAlertas
@@ -147,6 +147,15 @@ class VentanaPrincipal(QMainWindow):
         layout.addWidget(titulo)
         layout.addStretch()
 
+        # Fuego ahora mismo, para todos los perfiles (RF-042)
+        self.aviso_fuego = QPushButton()
+        self.aviso_fuego.setProperty("tipo", "peligro")
+        self.aviso_fuego.setToolTip("Ver el detector de llama")
+        self.aviso_fuego.clicked.connect(self.ir_a_fuego)
+        self.aviso_fuego.hide()
+        layout.addWidget(self.aviso_fuego)
+        layout.addSpacing(12)
+
         # Aviso de alarma activa, se vea la pantalla que se vea (RNF-11)
         self.aviso_alarma = QPushButton()
         self.aviso_alarma.setProperty("tipo", "peligro")
@@ -160,7 +169,7 @@ class VentanaPrincipal(QMainWindow):
         self.avisos_cuentas: list[dict] = []
         self.aviso_cuentas = QPushButton()
         self.aviso_cuentas.setProperty("tipo", "secundario")
-        self.aviso_cuentas.setToolTip("Ver las cuentas bloqueadas")
+        self.aviso_cuentas.setToolTip("Ver los avisos")
         self.aviso_cuentas.clicked.connect(self.abrir_avisos)
         self.aviso_cuentas.hide()
         layout.addWidget(self.aviso_cuentas)
@@ -203,10 +212,29 @@ class VentanaPrincipal(QMainWindow):
         self.aviso_alarma.setText("Alarma: " + ", ".join(nombres))
         self.aviso_alarma.setVisible(bool(variables))
 
+    def mostrar_fuego(self, sectores: list[str]) -> None:
+        """Enseña los sectores con fuego, u oculta el aviso si no hay."""
+        nombres = [ETIQUETAS_SECTOR.get(s, s) for s in sectores]
+        self.aviso_fuego.setText("Fuego · " + ", ".join(nombres))
+        self.aviso_fuego.setVisible(bool(sectores))
+
+    def ir_a_fuego(self) -> None:
+        """A «Avisos y alarmas»; Tech, que no la tiene, a su panel con la llama."""
+        textos = [boton.text() for boton in self.botones_menu.buttons()]
+        destino = SECCION_ALERTAS if SECCION_ALERTAS in textos else next(
+            (texto for texto in textos if texto in PANELES), None)
+        for boton in self.botones_menu.buttons():
+            if boton.text() == destino:
+                boton.click()
+
     def mostrar_avisos(self, avisos: list[dict]) -> None:
-        """Enseña cuántas cuentas bloqueadas hay sin leer, u oculta el aviso."""
+        """Enseña cuántos avisos hay sin leer, u oculta el botón."""
         self.avisos_cuentas = avisos
-        texto = "cuenta bloqueada" if len(avisos) == 1 else "cuentas bloqueadas"
+        # Si todos son de cuentas, se dice así; con avisos de la llama (RF-043), «avisos»
+        if all(a["tipo"] == "bloqueo_cuenta" for a in avisos):
+            texto = "cuenta bloqueada" if len(avisos) == 1 else "cuentas bloqueadas"
+        else:
+            texto = "aviso" if len(avisos) == 1 else "avisos"
         self.aviso_cuentas.setText(f"{len(avisos)} {texto}")
         self.aviso_cuentas.setVisible(bool(avisos))
 
