@@ -6,7 +6,6 @@ el controlador no usan BD.
     python -m unittest -v tests.test_rf042_fuego
 """
 
-import gc
 import os
 import time
 import unittest
@@ -116,8 +115,6 @@ class PruebasControlador(unittest.TestCase):
         ]
         self.controlador = ControladorFuego(self.ventana, 3)
         self.controlador.sectores_con_fuego.connect(self.ventana.mostrar_fuego)
-        # Primero se para el hilo y luego se recoge la basura; si no, PySide6 se puede caer
-        self.addCleanup(gc.collect)
         self.addCleanup(self.controlador.parar)
 
     def test_cada_segundo(self):

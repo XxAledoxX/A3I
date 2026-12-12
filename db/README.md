@@ -74,6 +74,7 @@ La aplicación no lee las tablas: solo ejecuta procedimientos. Los usuarios de l
 | `a3i_login` | Iniciar sesión | `buscar_usuario`, `registrar_fallo`, `actualizar_intentos`, `actualizar_hash` |
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | Datos tras el login, según el perfil | `ultimas_lecturas`, `estado_actuadores`, `estado_equipos`, `historico_lecturas`, `alertas_usuario`, `mis_notificaciones`, `marcar_notificacion_leida`, `crear_solicitud`, `mis_solicitudes`, `cancelar_solicitud`, `sectores`, `dispositivos_sector`, `por_aprobar`, `decidir_solicitud`, `mis_permisos_activos`, `iniciar_permiso`, `cerrar_permiso` |
 | `a3i_cientificos` | Además, las órdenes a los actuadores | `fijar_consigna`, `crear_accion_restringida`, `actuadores_restringibles` |
+| `a3i_seguridad` | Además, la barrera y la cámara (`db/023_barreras_camaras.sql`) | `accesos_autorizados`, `abrir_barrera`, `cerrar_barrera`, `estado_camara`, `mover_camara` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Solo `actualizar_actuadores`. Además, `SELECT` en `a3i.variable` e `INSERT` en `a3i_lecturas.lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.

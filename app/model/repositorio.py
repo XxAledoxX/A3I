@@ -421,6 +421,37 @@ def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> No
     )
 
 
+# Barrera y cámara (RF-063, 065, 069), con el usuario de BD del perfil
+
+def accesos_autorizados(id_usuario: int) -> list[dict]:
+    """Permisos de acceso_sector que aún pueden abrir la barrera."""
+    return _consultar_todos(
+        "CALL accesos_autorizados(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def abrir_barrera(id_usuario: int, id_solicitud: int) -> None:
+    """Abre la barrera con el permiso de quien pasa; cada permiso abre una vez."""
+    _ejecutar(
+        "CALL abrir_barrera(%s, %s)", (id_usuario, id_solicitud), _credenciales_perfil()
+    )
+
+
+def cerrar_barrera(id_usuario: int) -> None:
+    _ejecutar("CALL cerrar_barrera(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def estado_camara(id_usuario: int) -> dict | None:
+    return _consultar_uno("CALL estado_camara(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def mover_camara(id_usuario: int, giro: int, inclinacion: int, zoom: int) -> None:
+    _ejecutar(
+        "CALL mover_camara(%s, %s, %s, %s)", (id_usuario, giro, inclinacion, zoom),
+        _credenciales_perfil(),
+    )
+
+
 # Simulador de lecturas (RF-029), con a3i_simulador
 
 def _credenciales_simulador() -> Credenciales:
