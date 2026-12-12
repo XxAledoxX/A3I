@@ -5,7 +5,8 @@
 --                de las alertas (menos la llama) y las solicitudes de su perfil (también
 --                las que han aprobado)
 --   Seguridad:   lo que hacen, la gestión de las alertas de la llama y los accesos
---                (barrera, cámara, logins fallidos y acceso_sector); jefes y subjefes, además, las cuentas y los niveles
+--                (barrera, cámara, logins fallidos, alarmas de acceso y acceso_sector);
+--                jefes y subjefes, además, las cuentas y los niveles
 --   Tech:        lo que hacen y las solicitudes de su perfil
 
 SET NAMES utf8mb4;
@@ -30,7 +31,7 @@ BEGIN
                     OR (r.objeto = 'alerta' AND var.nombre <> 'llama')))
            OR (v_perfil = 'seguridad'
                AND (r.accion IN ('abrir_barrera', 'cerrar_barrera', 'mover_camara',
-                                 'login_fallido')
+                                 'login_fallido', 'alarma_acceso', 'atender_alarma_acceso')
                     OR s.tipo = 'acceso_sector'
                     OR (r.objeto = 'alerta' AND var.nombre = 'llama')
                     OR (v_rango IN ('jefe_perfil', 'subjefe_perfil')

@@ -60,6 +60,7 @@ sudo mariadb --force < tests/sql/pruebas_018.sql
 sudo mariadb --force < tests/sql/pruebas_019.sql
 sudo mariadb --force < tests/sql/pruebas_024.sql
 sudo mariadb < tests/sql/pruebas_025.sql
+sudo mariadb --force < tests/sql/pruebas_027.sql
 ```
 
 En Mac con Homebrew, root entra con `mariadb`, sin `sudo`: `mariadb --force < tests/sql/pruebas_010.sql`.
@@ -77,6 +78,7 @@ La aplicación no lee las tablas: solo ejecuta procedimientos. Los usuarios de l
 | `a3i_cientificos` | Además, las órdenes a los actuadores | `fijar_consigna`, `crear_accion_restringida`, `actuadores_restringibles` |
 | `a3i_seguridad` | Además, la barrera y la cámara (`db/023_barreras_camaras.sql`) | `accesos_autorizados`, `abrir_barrera`, `cerrar_barrera`, `estado_camara`, `mover_camara` |
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | El registro de auditoría (`db/026_consulta_registro.sql`) | `a3i_auditoria.consultar_registro` |
+| `a3i_seguridad` | Además, las alarmas de acceso (`db/027_alarmas_acceso.sql`) | `alarmas_acceso`, `atender_alarma_acceso` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Solo `actualizar_actuadores`. Además, `SELECT` en `a3i.variable` e `INSERT` en `a3i_lecturas.lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.

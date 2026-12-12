@@ -123,7 +123,9 @@ class PruebasFidelidad(PruebaConTransaccion):
             self._abrir(id_solicitud)
         with self.assertRaises(ErrorRegla):
             self._cerrar()
-        self.assertEqual(self._registro(), antes)
+        # Lo único nuevo es la alarma del intento denegado (RF-071), no la acción
+        nuevas = self._registro()[:len(self._registro()) - len(antes)]
+        self.assertEqual([f["accion"] for f in nuevas], ["alarma_acceso"])
         self.assertEqual(len(self._de("abrir_barrera", id_solicitud)), 1)
 
     def test_aprobacion_rechazada_no_deja_rastro(self):

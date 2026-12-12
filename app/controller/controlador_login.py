@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 
 from app import config
 from app.controller.controlador_actuadores import ControladorActuadores
+from app.controller.controlador_alarmas_acceso import ControladorAlarmasAcceso
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_avisos import ControladorAvisos
 from app.controller.controlador_fuego import ControladorFuego
@@ -66,6 +67,7 @@ class ControladorLogin:
         self.controlador_seguridad: ControladorSeguridad | None = None
         self.controlador_registro: ControladorRegistro | None = None
         self.controlador_avisos: ControladorAvisos | None = None
+        self.controlador_alarmas_acceso: ControladorAlarmasAcceso | None = None
         self.controlador_llama: ControladorLlama | None = None
         self.controlador_revision: ControladorRevision | None = None
         self.controlador_fuego: ControladorFuego | None = None
@@ -143,9 +145,21 @@ class ControladorLogin:
             )
             self.controlador_alertas.iniciar()
         self.iniciar_avisos(usuario)
+        self.iniciar_alarmas_acceso(usuario)
         self.iniciar_fuego(usuario)
         self.iniciar_llama(usuario)
         self.iniciar_revision(usuario)
+
+    def iniciar_alarmas_acceso(self, usuario: Usuario) -> None:
+        """Alarmas de acceso de «Puertas y accesos», solo Seguridad (RF-071)."""
+        ventana = self.ventana_principal
+        if ventana.alarmas_acceso is None:
+            return
+        self.controlador_alarmas_acceso = ControladorAlarmasAcceso(
+            ventana.alarmas_acceso, usuario.id_usuario
+        )
+        self._avisar_sin_conexion(self.controlador_alarmas_acceso)
+        self.controlador_alarmas_acceso.iniciar()
 
     def iniciar_avisos(self, usuario: Usuario) -> None:
         """Avisos de cuentas bloqueadas en la cabecera, solo para jefes y subjefes de perfil."""
@@ -236,6 +250,9 @@ class ControladorLogin:
         if self.controlador_avisos is not None:
             self.controlador_avisos.parar()
             self.controlador_avisos = None
+        if self.controlador_alarmas_acceso is not None:
+            self.controlador_alarmas_acceso.parar()
+            self.controlador_alarmas_acceso = None
         if self.controlador_fuego is not None:
             self.controlador_fuego.parar()
             self.controlador_fuego = None

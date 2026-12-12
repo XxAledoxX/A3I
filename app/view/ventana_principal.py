@@ -23,6 +23,7 @@ from app.view.panel_planta import ETIQUETAS_SECTOR, ETIQUETAS_VARIABLE, PanelPla
 from app.view.panel_seguridad import PanelSeguridad
 from app.view.revision import poner_boton_revision
 from app.view.vista_actuadores import VistaActuadores
+from app.view.vista_alarmas_acceso import VistaAlarmasAcceso
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
 from app.view.vista_permisos import VistaPermisos
@@ -130,6 +131,7 @@ class VentanaPrincipal(QMainWindow):
         self.permisos: VistaPermisos | None = None
         self.alertas: VistaAlertas | None = None
         self.registro: VistaRegistro | None = None
+        self.alarmas_acceso: VistaAlarmasAcceso | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
         cuerpo.addWidget(self.paginas, 1)
@@ -321,6 +323,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo == "Registro":
             self.registro = VistaRegistro(titulo)
             return self.registro
+        if titulo == "Puertas y accesos":
+            self.alarmas_acceso = VistaAlarmasAcceso(titulo)
+            return self.alarmas_acceso
 
         # El resto de secciones, de momento, son páginas vacías
         pagina = QWidget()
