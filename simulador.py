@@ -6,6 +6,7 @@ y, en la misma vuelta, acerca los actuadores a su consigna.
     python simulador.py --fuego           # el detector de llama marca fuego
     python simulador.py --una-vez         # solo una tanda de lecturas
     python simulador.py --sin-actuadores  # solo lecturas, los actuadores no se mueven
+    python simulador.py --sin-conexion caudal  # esa variable deja de mandar lecturas
 """
 
 import argparse
@@ -53,6 +54,11 @@ def generar_lecturas(variables: list[dict], fuera_de_rango: bool = False,
     return lecturas
 
 
+def sin_variables(variables: list[dict], nombres: list[str]) -> list[dict]:
+    """Quita las variables que no tienen que mandar lecturas (sensor virtual, RF-051)."""
+    return [v for v in variables if v["nombre"] not in nombres]
+
+
 def mover_actuadores() -> None:
     repositorio.actualizar_actuadores()
 
@@ -65,10 +71,13 @@ def main() -> int:
     parser.add_argument("--una-vez", action="store_true", help="solo una tanda y termina")
     parser.add_argument("--sin-actuadores", action="store_true",
                         help="solo lecturas, sin mover los actuadores")
+    parser.add_argument("--sin-conexion", action="append", default=[], metavar="VARIABLE",
+                        help="esa variable no manda lecturas y su sensor sale sin conexión "
+                             "(se puede repetir)")
     args = parser.parse_args()
 
     try:
-        variables = repositorio.variables_simulador()
+        variables = sin_variables(repositorio.variables_simulador(), args.sin_conexion)
         print(f"Simulador en marcha: {len(variables)} variables cada "
               f"{config.SEGUNDOS_SIMULADOR} s. Ctrl+C para parar.")
         while True:
