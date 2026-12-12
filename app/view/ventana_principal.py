@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -21,7 +23,9 @@ from app.view.dialogo_avisos import DialogoAvisos
 from app.view.panel_equipos import PanelEquipos
 from app.view.panel_planta import ETIQUETAS_SECTOR, ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
-from app.view.revision import poner_boton_revision
+from app.view.configuracion import TEXTO_CONFIGURAR
+from app.view.pantalla import ajustar_a_pantalla
+from app.view.revision import poner_boton, poner_boton_revision
 from app.view.vista_actuadores import VistaActuadores
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
@@ -108,7 +112,7 @@ class VentanaPrincipal(QMainWindow):
         super().__init__()
         self.perfil = perfil
         self.setWindowTitle("A3I · Central nuclear")
-        self.resize(1366, 768)
+        ajustar_a_pantalla(self, 1366, 768)
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -122,6 +126,8 @@ class VentanaPrincipal(QMainWindow):
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         # «Marcar a revisar» en el título del panel (RF-048)
         self.boton_revision: QPushButton | None = None
+        # «Configurar equipo» en el panel de Tech (RF-091)
+        self.boton_configurar: QPushButton | None = None
         self.historico: VistaHistorico | None = None
         self.actuadores: VistaActuadores | None = None
         self.solicitudes: VistaSolicitudes | None = None
@@ -130,9 +136,28 @@ class VentanaPrincipal(QMainWindow):
         self.alertas: VistaAlertas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
-        cuerpo.addWidget(self.paginas, 1)
+        # En pantallas pequeñas la sección se desplaza en vez de agrandar la ventana (RF-019)
+        self.desplazable = QScrollArea()
+        self.desplazable.setProperty("tipo", "panel")
+        self.desplazable.setWidgetResizable(True)
+        self.desplazable.setWidget(self.paginas)
+        cuerpo.addWidget(self.desplazable, 1)
         layout.addLayout(cuerpo, 1)
         self.setCentralWidget(central)
+        self._politicas: dict[QWidget, QSizePolicy] = {}
+        self.paginas.currentChanged.connect(self._solo_cuenta_la_visible)
+        self._solo_cuenta_la_visible(self.paginas.currentIndex())
+
+    def _solo_cuenta_la_visible(self, indice: int) -> None:
+        """Las secciones ocultas no cuentan para el tamaño mínimo."""
+        for i in range(self.paginas.count()):
+            pagina = self.paginas.widget(i)
+            self._politicas.setdefault(pagina, pagina.sizePolicy())
+            if i == indice:
+                pagina.setSizePolicy(self._politicas[pagina])
+            else:
+                pagina.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.paginas.updateGeometry()
 
     def _cabecera(self) -> QFrame:
         cabecera = QFrame()
@@ -289,6 +314,8 @@ class VentanaPrincipal(QMainWindow):
         if titulo in PANELES:
             self.panel = PANELES[titulo](titulo)
             self.boton_revision = poner_boton_revision(self.panel)
+            if isinstance(self.panel, PanelEquipos):
+                self.boton_configurar = poner_boton(self.panel, TEXTO_CONFIGURAR)
             return self.panel
         if titulo == "Histórico":
             self.historico = VistaHistorico(titulo)
