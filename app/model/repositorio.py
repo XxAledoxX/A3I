@@ -293,6 +293,31 @@ def marcar_a_revisar(id_usuario: int, dispositivo: str, motivo: str) -> int:
     return fila["id_solicitud"]
 
 
+# Configuración de los equipos (RF-091), con a3i_tech
+
+def equipos_configurables(id_usuario: int) -> list[dict]:
+    """Variables y actuadores con un permiso de cambio en marcha, con sus valores."""
+    return _consultar_todos(
+        "CALL equipos_configurables(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def configurar_variable(id_usuario: int, variable: str, minimo: float, maximo: float) -> None:
+    _ejecutar(
+        "CALL configurar_variable(%s, %s, %s, %s)", (id_usuario, variable, minimo, maximo),
+        _credenciales_perfil(),
+    )
+
+
+def configurar_actuador(id_usuario: int, dispositivo: str, max_normal: int,
+                        max_restringida: int, velocidad: int) -> None:
+    _ejecutar(
+        "CALL configurar_actuador(%s, %s, %s, %s, %s)",
+        (id_usuario, dispositivo, max_normal, max_restringida, velocidad),
+        _credenciales_perfil(),
+    )
+
+
 # Avisos (RF-006), con el usuario de BD del perfil
 
 def mis_notificaciones(id_usuario: int) -> list[dict]:

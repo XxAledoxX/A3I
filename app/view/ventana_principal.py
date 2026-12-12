@@ -21,7 +21,8 @@ from app.view.dialogo_avisos import DialogoAvisos
 from app.view.panel_equipos import PanelEquipos
 from app.view.panel_planta import ETIQUETAS_SECTOR, ETIQUETAS_VARIABLE, PanelPlanta
 from app.view.panel_seguridad import PanelSeguridad
-from app.view.revision import poner_boton_revision
+from app.view.configuracion import TEXTO_CONFIGURAR
+from app.view.revision import poner_boton, poner_boton_revision
 from app.view.vista_actuadores import VistaActuadores
 from app.view.vista_alertas import VistaAlertas
 from app.view.vista_historico import VistaHistorico
@@ -122,6 +123,8 @@ class VentanaPrincipal(QMainWindow):
         self.panel: PanelPlanta | PanelSeguridad | PanelEquipos | None = None
         # «Marcar a revisar» en el título del panel (RF-048)
         self.boton_revision: QPushButton | None = None
+        # «Configurar equipo» en el panel de Tech (RF-091)
+        self.boton_configurar: QPushButton | None = None
         self.historico: VistaHistorico | None = None
         self.actuadores: VistaActuadores | None = None
         self.solicitudes: VistaSolicitudes | None = None
@@ -289,6 +292,8 @@ class VentanaPrincipal(QMainWindow):
         if titulo in PANELES:
             self.panel = PANELES[titulo](titulo)
             self.boton_revision = poner_boton_revision(self.panel)
+            if isinstance(self.panel, PanelEquipos):
+                self.boton_configurar = poner_boton(self.panel, TEXTO_CONFIGURAR)
             return self.panel
         if titulo == "Histórico":
             self.historico = VistaHistorico(titulo)
