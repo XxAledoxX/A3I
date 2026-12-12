@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import config
+from app.view.pantalla import ajustar_a_pantalla
 
 LOGO = Path(__file__).resolve().parent / "estilos" / "logo_icono.png"
 
@@ -28,7 +29,7 @@ class VentanaLogin(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("A3I · Iniciar sesión")
-        self.resize(1200, 760)
+        ajustar_a_pantalla(self, 1200, 760)
 
         central = QWidget()
         layout = QHBoxLayout(central)
