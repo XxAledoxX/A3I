@@ -10,6 +10,12 @@ ALTER TABLE notificacion
     MODIFY tipo ENUM('bloqueo_cuenta', 'cambio_llama') NOT NULL,
     ADD COLUMN detalle VARCHAR(300) NULL;
 
+-- Quién cambió el estado del dispositivo por última vez, para el registro (025)
+ALTER TABLE dispositivo
+    ADD COLUMN id_usuario_estado INT NULL,
+    ADD CONSTRAINT fk_dispositivo_usuario_estado FOREIGN KEY (id_usuario_estado)
+        REFERENCES usuario (id_usuario) ON UPDATE RESTRICT ON DELETE RESTRICT;
+
 DELIMITER //
 
 CREATE PROCEDURE cambiar_estado_llama(IN p_id_usuario INT, IN p_dispositivo VARCHAR(50),
@@ -52,7 +58,7 @@ BEGIN
     END IF;
 
     UPDATE dispositivo
-    SET estado = p_estado
+    SET estado = p_estado, id_usuario_estado = p_id_usuario
     WHERE id_dispositivo = v_id_dispositivo AND estado = v_estado;
     -- Si no ha cambiado nada, otro se ha adelantado
     IF ROW_COUNT() = 0 THEN
