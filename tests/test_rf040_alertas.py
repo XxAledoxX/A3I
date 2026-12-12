@@ -20,6 +20,7 @@ COLUMNAS = {
     "id_alerta", "variable", "unidad", "sector", "tipo", "estado", "valor", "fecha_hora",
     "valor_alarma", "fecha_alarma", "minimo_normal", "maximo_normal", "encargado",
     "fecha_asignacion", "fecha_terminada", "motivo_devolucion", "revisor", "fecha_resolucion",
+    "puede_gestionar", "es_encargado", "ultima_normal",
 }
 ORDEN_ESTADOS = ["pendiente", "en_curso", "por_revisar", "resuelta"]
 
