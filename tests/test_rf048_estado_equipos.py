@@ -72,6 +72,9 @@ class PruebasBD(PruebaConTransaccion):
         self.assertEqual(self._estado("turbina"), "operativo")
 
     def test_a_los_tres_intervalos(self):
+        # La lectura sale en t0: si no, puede caer en t0 + 1 y a los 16 s seguir operativo
+        repositorio._ejecutar("SET timestamp = %s", (self.t0,),
+                              repositorio._credenciales_simulador())
         repositorio.insertar_lectura(self.ids["caudal"], 11)
         self._reloj(14, "tech")
         self.assertEqual(self._estado("caudalimetro"), "operativo")
