@@ -15,11 +15,13 @@ from app.controller.controlador_llama import ControladorLlama
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
 from app.controller.controlador_por_aprobar import ControladorPorAprobar
+from app.controller.controlador_seguridad import ControladorSeguridad
 from app.controller.controlador_solicitudes import ControladorSolicitudes
 from app.model import autenticacion, repositorio
 from app.model.repositorio import ErrorBaseDatos
 from app.model.usuario import Usuario
 from app.view.ventana_login import VentanaLogin
+from app.view.panel_seguridad import PanelSeguridad
 from app.view.ventana_principal import VentanaPrincipal
 
 # Mismo mensaje sea cual sea el fallo, para no dar pistas
@@ -59,6 +61,7 @@ class ControladorLogin:
         self.controlador_permisos: ControladorPermisos | None = None
         self.controlador_alertas: ControladorAlertas | None = None
         self.controlador_actuadores: ControladorActuadores | None = None
+        self.controlador_seguridad: ControladorSeguridad | None = None
         self.controlador_avisos: ControladorAvisos | None = None
         self.controlador_llama: ControladorLlama | None = None
         self.controlador_fuego: ControladorFuego | None = None
@@ -176,6 +179,16 @@ class ControladorLogin:
         if ventana.actuadores is not None:
             self.controlador_panel.error_conexion.connect(ventana.actuadores.sin_conexion)
         self.controlador_panel.iniciar()
+        self.iniciar_seguridad(usuario)
+
+    def iniciar_seguridad(self, usuario: Usuario) -> None:
+        """Barrera y cámara del panel de Seguridad (RF-065, RF-069)."""
+        ventana = self.ventana_principal
+        if not isinstance(ventana.panel, PanelSeguridad):
+            return
+        self.controlador_seguridad = ControladorSeguridad(
+            ventana.panel, usuario.id_usuario, self.controlador_panel.refrescar
+        )
 
     def _avisar_sin_conexion(self, controlador: ControladorPanel) -> None:
         """Enseña u oculta el aviso de «Sin conexión» de la cabecera (RF-018)."""
@@ -196,6 +209,7 @@ class ControladorLogin:
         self.controlador_permisos = None
         self.controlador_actuadores = None
         self.controlador_llama = None
+        self.controlador_seguridad = None
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
             self.controlador_alertas = None
