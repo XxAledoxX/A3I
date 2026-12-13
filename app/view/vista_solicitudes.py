@@ -84,11 +84,12 @@ def estado_mostrado(estado: str, fase: str | None, agotado=False) -> tuple[str, 
 
 
 def texto_dispositivo(nombre: str | None, consigna: int | None,
-                      cuenta: str | None = None) -> str:
+                      cuenta: str | None = None, nivel: int | None = None) -> str:
     """Columna Dispositivo: en la acción restringida, con la consigna pedida (RF-058);
-    en el desbloqueo, la cuenta (RF-084)."""
+    en las solicitudes de cuentas, la cuenta (RF-084) y, en el cambio de nivel, el
+    nivel pedido (RF-026)."""
     if cuenta:
-        return f"Cuenta {cuenta}"
+        return f"Cuenta {cuenta} · nivel {nivel}" if nivel is not None else f"Cuenta {cuenta}"
     if not nombre:
         return "—"
     etiqueta = ETIQUETAS_DISPOSITIVO.get(nombre, nombre)
@@ -382,7 +383,8 @@ class VistaSolicitudes(QWidget):
             textos = [
                 fila["fecha_creacion"].strftime("%d/%m/%Y %H:%M"),
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
-                texto_dispositivo(fila["dispositivo"], fila.get("consigna"), fila.get("cuenta")),
+                texto_dispositivo(fila["dispositivo"], fila.get("consigna"), fila.get("cuenta"),
+                                  fila.get("nivel")),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
             ]
             for j, texto in enumerate(textos):

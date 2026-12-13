@@ -592,3 +592,21 @@ def reactivar_cuenta(id_usuario: int, login: str) -> None:
     _ejecutar(
         "CALL reactivar_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
     )
+
+
+# Cambio de nivel (RF-026), con a3i_tech
+
+def crear_cambio_nivel(id_usuario: int, login: str, nivel: int, prioridad: str, motivo: str,
+                       duracion_min: int) -> int:
+    """Pide el cambio de nivel de una cuenta activa y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_cambio_nivel(%s, %s, %s, %s, %s, %s)",
+        (id_usuario, login, nivel, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def cambiar_nivel(id_usuario: int, login: str) -> None:
+    """Pone el nivel aprobado y gasta el permiso en ejecución."""
+    _ejecutar("CALL cambiar_nivel(%s, %s)", (id_usuario, login), _credenciales_perfil())

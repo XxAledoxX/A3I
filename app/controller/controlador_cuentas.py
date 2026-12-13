@@ -1,5 +1,5 @@
-"""Controlador de Cuentas (Tech): lista las cuentas, pide su desbloqueo, baja o
-reactivación y lo hace con el permiso aprobado (RF-084, RF-083)."""
+"""Controlador de Cuentas (Tech): lista las cuentas, pide su desbloqueo, baja,
+reactivación o cambio de nivel y lo hace con el permiso aprobado (RF-084, RF-083, RF-026)."""
 
 from collections.abc import Callable
 
@@ -16,11 +16,13 @@ CREAR = {
     "desbloqueo_cuenta": "crear_desbloqueo",
     "baja_usuario": "crear_baja",
     "reactivacion_cuenta": "crear_reactivacion",
+    "cambio_nivel": "crear_cambio_nivel",
 }
 EJECUTAR = {
     "desbloquear": "desbloquear_cuenta",
     "desactivar": "desactivar_cuenta",
     "reactivar": "reactivar_cuenta",
+    "cambiar_nivel": "cambiar_nivel",
 }
 
 
@@ -47,10 +49,13 @@ class ControladorCuentas:
         self.vista.mostrar_cuentas(filas, self.login)
 
     def pedir(self, tipo: str, login: str, prioridad: str, motivo: str,
-              duracion_min: int) -> None:
+              duracion_min: int, nivel: int = 0) -> None:
+        """nivel solo cuenta en el cambio de nivel: crear_cambio_nivel lo lleva detrás
+        del login."""
         crear = getattr(repositorio, CREAR[tipo])
+        nivel_pedido = (nivel,) if tipo == "cambio_nivel" else ()
         try:
-            crear(self.id_usuario, login, prioridad, motivo, duracion_min)
+            crear(self.id_usuario, login, *nivel_pedido, prioridad, motivo, duracion_min)
         except ErrorRegla as error:
             # Ya pedida o la cuenta cambió mientras la lista estaba abierta
             self.vista.mostrar_error(str(error))

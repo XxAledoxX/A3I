@@ -107,7 +107,7 @@ class VistaPermisos(QWidget):
             textos = [
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
-                texto_dispositivo(fila["dispositivo"], None, fila.get("cuenta")),
+                texto_dispositivo(fila["dispositivo"], None, fila.get("cuenta"), fila.get("nivel")),
             ]
             for j, texto in enumerate(textos):
                 self.tabla.setItem(i, j, _celda(texto))

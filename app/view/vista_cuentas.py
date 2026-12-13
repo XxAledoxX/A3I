@@ -1,5 +1,5 @@
 """Cuentas (Tech): todas las cuentas, pedir su desbloqueo (RF-084), su baja o su
-reactivación (RF-083) y hacerlo con el permiso aprobado."""
+reactivación (RF-083) o su cambio de nivel (RF-026) y hacerlo con el permiso aprobado."""
 
 from functools import partial
 
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QTableWidget,
     QVBoxLayout,
     QWidget,
@@ -23,7 +24,10 @@ from app.view.dialogo_contrasena import pedir_contrasena
 from app.view.panel_planta import ETIQUETAS_SECTOR, poner_estado
 from app.view.vista_solicitudes import _celda, campo_duracion, campo_motivo, selector_prioridad
 
-COLUMNAS = ["Login", "Nombre", "Perfil", "Sector", "Cuenta", "Solicitud", ""]
+COLUMNAS = ["Login", "Nombre", "Perfil", "Sector", "Nivel", "Cuenta", "Solicitud", ""]
+COLUMNA_CUENTA = COLUMNAS.index("Cuenta")
+COLUMNA_SOLICITUD = COLUMNAS.index("Solicitud")
+COLUMNA_BOTONES = len(COLUMNAS) - 1
 
 # Estado de la cuenta: texto y color
 ETIQUETAS_CUENTA = {
@@ -46,34 +50,40 @@ ACCIONES = {
     "desbloquear": ("Desbloquear", "primario"),
     "desactivar": ("Desactivar", "peligro"),
     "reactivar": ("Reactivar", "primario"),
+    "pedir_cambio_nivel": ("Pedir cambio de nivel", "secundario"),
+    "cambiar_nivel": ("Cambiar nivel", "primario"),
 }
 # Tipo de solicitud que crea cada «Pedir...»
 TIPO_PEDIDO = {
     "pedir_desbloqueo": "desbloqueo_cuenta",
     "pedir_baja": "baja_usuario",
     "pedir_reactivacion": "reactivacion_cuenta",
+    "pedir_cambio_nivel": "cambio_nivel",
 }
 # Acción que permite cada tipo una vez aprobado
 ACCION_APROBADA = {
     "desbloqueo_cuenta": "desbloquear",
     "baja_usuario": "desactivar",
     "reactivacion_cuenta": "reactivar",
+    "cambio_nivel": "cambiar_nivel",
 }
 # Lo que se puede pedir según el estado de la cuenta, sin solicitud viva
 PEDIDOS_CUENTA = {
     "bloqueado": ["pedir_desbloqueo", "pedir_baja"],
-    "activo": ["pedir_baja"],
+    "activo": ["pedir_baja", "pedir_cambio_nivel"],
     "desactivado": ["pedir_reactivacion"],
 }
 PREGUNTAS = {
-    "desbloquear": "¿Desbloquear la cuenta {}?",
-    "desactivar": "¿Desactivar la cuenta {}?",
-    "reactivar": "¿Reactivar la cuenta {}?",
+    "desbloquear": "¿Desbloquear la cuenta {login}?",
+    "desactivar": "¿Desactivar la cuenta {login}?",
+    "reactivar": "¿Reactivar la cuenta {login}?",
+    "cambiar_nivel": "¿Cambiar el nivel de {login} a {nivel}?",
 }
 MENSAJES_HECHO = {
     "desbloquear": "Cuenta desbloqueada.",
     "desactivar": "Cuenta desactivada.",
     "reactivar": "Cuenta reactivada.",
+    "cambiar_nivel": "Nivel cambiado.",
 }
 
 MENSAJE_VACIA = "No hay cuentas."
@@ -97,9 +107,11 @@ def estado_fila(estado_cuenta: str, tipo: str | None, estado: str | None,
 
 class DialogoPeticion(QDialog):
     """Motivo, prioridad y duración, con los mismos controles que «Nueva solicitud».
-    El título es el de la acción («Pedir desbloqueo», «Pedir baja»...)."""
+    El título es el de la acción («Pedir desbloqueo», «Pedir baja»...). Con nivel,
+    añade un selector de 1 a 4 que empieza en él (cambio de nivel)."""
 
-    def __init__(self, padre: QWidget | None, titulo: str, login: str) -> None:
+    def __init__(self, padre: QWidget | None, titulo: str, login: str,
+                 nivel: int | None = None) -> None:
         super().__init__(padre)
         self.setWindowTitle(titulo)
         self.setModal(True)
@@ -117,10 +129,16 @@ class DialogoPeticion(QDialog):
         self.selector_prioridad = selector_prioridad()
         self.duracion = campo_duracion()
         self.motivo = campo_motivo()
+        campos = [("Motivo", self.motivo), ("Prioridad", self.selector_prioridad),
+                  ("Duración en minutos", self.duracion)]
+        self.nivel = None
+        if nivel is not None:
+            self.nivel = QSpinBox()
+            self.nivel.setRange(1, 4)
+            self.nivel.setValue(nivel)
+            campos.insert(0, ("Nivel nuevo", self.nivel))
         rejilla = QGridLayout()
-        for i, (texto, widget) in enumerate([("Motivo", self.motivo),
-                                             ("Prioridad", self.selector_prioridad),
-                                             ("Duración en minutos", self.duracion)]):
+        for i, (texto, widget) in enumerate(campos):
             nombre = QLabel(texto)
             nombre.setProperty("tipo", "etiqueta")
             rejilla.addWidget(nombre, i, 0)
@@ -152,20 +170,23 @@ class DialogoPeticion(QDialog):
             return
         self.accept()
 
-    def datos(self) -> tuple[str, str, int]:
-        """(prioridad, motivo, duración)."""
-        return self.selector_prioridad.currentData(), self.motivo.text(), self.duracion.value()
+    def datos(self) -> tuple[str, str, int, int]:
+        """(prioridad, motivo, duración, nivel); nivel 0 si el diálogo no lo pide."""
+        nivel = self.nivel.value() if self.nivel is not None else 0
+        return (self.selector_prioridad.currentData(), self.motivo.text(),
+                self.duracion.value(), nivel)
 
 
 class VistaCuentas(QWidget):
     """Emite abierta, actualizar_pedido,
-    peticion_pedida(tipo, login, prioridad, motivo, duración) y
+    peticion_pedida(tipo, login, prioridad, motivo, duración, nivel) y
     ejecucion_pedida(acción, login, id_solicitud, fase, contraseña).
+    nivel es el pedido en un cambio de nivel, y 0 en los demás tipos.
     El controlador le pasa los datos con mostrar_*."""
 
     abierta = Signal()
     actualizar_pedido = Signal()
-    peticion_pedida = Signal(str, str, str, str, int)
+    peticion_pedida = Signal(str, str, str, str, int, int)
     ejecucion_pedida = Signal(str, str, int, str, str)
 
     def __init__(self, titulo: str) -> None:
@@ -239,23 +260,25 @@ class VistaCuentas(QWidget):
                 fila["nombre"],
                 ETIQUETAS_PERFIL.get(fila["perfil"], fila["perfil"]),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
+                str(fila["nivel"]),
             ]
             for j, texto in enumerate(textos):
                 self.tabla.setItem(i, j, _celda(texto))
 
             texto_cuenta, color = ETIQUETAS_CUENTA.get(
                 fila["estado_cuenta"], (fila["estado_cuenta"], "neutro"))
-            self.tabla.setCellWidget(i, 4, self._centrado(self._estado(color, texto_cuenta)))
+            self.tabla.setCellWidget(i, COLUMNA_CUENTA,
+                                     self._centrado(self._estado(color, texto_cuenta)))
 
             solicitud, acciones = estado_fila(fila["estado_cuenta"], fila["tipo"],
                                               fila["estado"], fila["fase"])
-            self.tabla.setCellWidget(i, 5, self._centrado(
+            self.tabla.setCellWidget(i, COLUMNA_SOLICITUD, self._centrado(
                 self._estado(COLORES_SOLICITUD.get(solicitud, "neutro"), solicitud)))
 
             if fila["login"] == login_propio or not acciones:
-                self.tabla.removeCellWidget(i, 6)
+                self.tabla.removeCellWidget(i, COLUMNA_BOTONES)
             else:
-                self.tabla.setCellWidget(i, 6, self._botones(fila, acciones))
+                self.tabla.setCellWidget(i, COLUMNA_BOTONES, self._botones(fila, acciones))
         self.tabla.resizeRowsToContents()
 
     @staticmethod
@@ -274,10 +297,12 @@ class VistaCuentas(QWidget):
             boton = QPushButton(texto)
             boton.setProperty("tipo", estilo)
             if accion in TIPO_PEDIDO:
-                boton.clicked.connect(partial(self.pedir_peticion, accion, fila["login"]))
+                boton.clicked.connect(partial(self.pedir_peticion, accion, fila["login"],
+                                              fila["nivel"]))
             else:
                 boton.clicked.connect(partial(self.pedir_ejecucion, accion, fila["login"],
-                                              fila["id_solicitud"], fila["fase"]))
+                                              fila["id_solicitud"], fila["fase"],
+                                              fila["nivel_pedido"]))
             botones.addWidget(boton)
         botones.addStretch()
         return caja
@@ -290,24 +315,29 @@ class VistaCuentas(QWidget):
         fila.addStretch()
         return caja
 
-    def pedir_peticion(self, accion: str, login: str, *_) -> None:
-        """Si se cancela el diálogo, no hace nada."""
-        datos = self.pedir_datos(ACCIONES[accion][0], login)
+    def pedir_peticion(self, accion: str, login: str, nivel: int, *_) -> None:
+        """nivel es el actual de la cuenta: con él empieza el selector del cambio de
+        nivel. Si se cancela el diálogo, no hace nada."""
+        tipo = TIPO_PEDIDO[accion]
+        datos = self.pedir_datos(ACCIONES[accion][0], login,
+                                 nivel if tipo == "cambio_nivel" else None)
         if datos is not None:
-            self.peticion_pedida.emit(TIPO_PEDIDO[accion], login, *datos)
+            self.peticion_pedida.emit(tipo, login, *datos)
 
     def pedir_ejecucion(self, accion: str, login: str, id_solicitud: int, fase: str,
-                        *_) -> None:
+                        nivel_pedido: int | None, *_) -> None:
         """Confirmación y después la contraseña (RF-059); si se cancela, no hace nada."""
-        if not self.confirmar(PREGUNTAS[accion].format(login), ACCIONES[accion][0]):
+        pregunta = PREGUNTAS[accion].format(login=login, nivel=nivel_pedido)
+        if not self.confirmar(pregunta, ACCIONES[accion][0]):
             return
         contrasena = self.pedir_contrasena_accion(ACCIONES[accion][0])
         if contrasena is not None:
             self.ejecucion_pedida.emit(accion, login, id_solicitud, fase, contrasena)
 
-    def pedir_datos(self, titulo: str, login: str) -> tuple[str, str, int] | None:
-        """(prioridad, motivo, duración), o None si se cancela."""
-        dialogo = DialogoPeticion(self, titulo, login)
+    def pedir_datos(self, titulo: str, login: str,
+                    nivel: int | None = None) -> tuple[str, str, int, int] | None:
+        """(prioridad, motivo, duración, nivel), o None si se cancela."""
+        dialogo = DialogoPeticion(self, titulo, login, nivel)
         try:
             return dialogo.datos() if dialogo.exec() == QDialog.Accepted else None
         finally:
