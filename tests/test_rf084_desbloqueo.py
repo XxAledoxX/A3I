@@ -46,7 +46,7 @@ SIN_AUTORIDAD = "No tienes autoridad para decidir esta solicitud"
 LA_PROPIA = "No puedes decidir sobre tu propia solicitud"
 JUSTIFICACION = f"{BLOQUEADA}: bloqueado -> activo"
 COLUMNAS = {"login", "nombre", "perfil", "sector", "estado_cuenta", "id_solicitud", "tipo",
-            "estado", "fase"}
+            "estado", "fase", "nivel_pedido", "nivel"}
 TEXTO_AVISO = ("Estas cuentas se han bloqueado por demasiados intentos fallidos. "
                "Para desbloquear una, Tech pide el desbloqueo y lo aprueba "
                "el jefe o subjefe de perfil de esa cuenta.")

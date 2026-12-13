@@ -263,7 +263,9 @@ class PruebasBD(PruebaConTransaccion):
 class PruebasEstadoFila(unittest.TestCase):
 
     def test_sin_solicitud_viva_segun_la_cuenta(self):
-        pedidos = {"bloqueado": ["pedir_desbloqueo", "pedir_baja"], "activo": ["pedir_baja"],
+        # La activa también puede pedir el cambio de nivel (RF-026)
+        pedidos = {"bloqueado": ["pedir_desbloqueo", "pedir_baja"],
+                   "activo": ["pedir_baja", "pedir_cambio_nivel"],
                    "desactivado": ["pedir_reactivacion"]}
         muertas = [(None, None, None)] + [
             (tipo, estado, fase)
@@ -297,7 +299,7 @@ class PruebasEstadoFila(unittest.TestCase):
 def _fila(login: str, estado_cuenta: str, **solicitud) -> dict:
     datos = {"login": login, "nombre": login, "perfil": "tech", "sector": "general",
              "estado_cuenta": estado_cuenta, "id_solicitud": None, "tipo": None,
-             "estado": None, "fase": None}
+             "estado": None, "fase": None, "nivel_pedido": None, "nivel": 1}
     datos.update(solicitud)
     return datos
 
@@ -320,7 +322,8 @@ class PruebasVista(unittest.TestCase):
             _fila("tech1", "activo"),
         ], "tech1")
         textos = [[b.text() for b in self._botones(i)] for i in range(4)]
-        self.assertEqual(textos, [["Pedir desbloqueo", "Pedir baja"], ["Pedir baja"],
+        self.assertEqual(textos, [["Pedir desbloqueo", "Pedir baja"],
+                                  ["Pedir baja", "Pedir cambio de nivel"],
                                   ["Pedir reactivación"], []])
 
     def test_desactivar_pregunta_y_pide_la_contrasena(self):

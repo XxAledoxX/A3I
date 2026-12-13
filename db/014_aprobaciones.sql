@@ -38,6 +38,13 @@ BEGIN
                    u.perfil = cu.perfil
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
                    AND u.id_usuario <> o.id_usuario
+               -- Cambio de nivel: jefe o subjefe de perfil de Seguridad con nivel 4,
+               -- nunca la propia cuenta afectada
+               WHEN s.tipo = 'cambio_nivel' THEN
+                   u.perfil = 'seguridad'
+                   AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
+                   AND u.nivel >= 4
+                   AND u.id_usuario <> o.id_usuario
                ELSE FALSE
            END
     INTO v_puede
@@ -58,7 +65,7 @@ CREATE PROCEDURE por_aprobar(IN p_id_usuario INT)
 BEGIN
     SELECT s.id_solicitud, s.tipo, s.prioridad, sol.nombre AS solicitante,
            se.nombre AS sector, d.nombre AS dispositivo, s.motivo, s.duracion_min,
-           s.fecha_creacion, o.consigna, cu.login AS cuenta
+           s.fecha_creacion, o.consigna, cu.login AS cuenta, o.nivel AS nivel
     FROM usuario u
     JOIN solicitud s ON s.estado = 'pendiente'
     JOIN usuario sol ON sol.id_usuario = s.id_solicitante
@@ -108,7 +115,7 @@ BEGIN
     END IF;
     IF v_tipo NOT IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo',
                       'accion_restringida', 'desbloqueo_cuenta', 'baja_usuario',
-                      'reactivacion_cuenta') THEN
+                      'reactivacion_cuenta', 'cambio_nivel') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Aún no está decidido quién aprueba este tipo';
     END IF;
     IF NOT puede_aprobar(p_id_usuario, p_id_solicitud) THEN

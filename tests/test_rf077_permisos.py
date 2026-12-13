@@ -20,7 +20,7 @@ MOTIVO_CADUCADO = "Permiso de prueba sin empezar"
 # También del 015: empezado hace dos horas y media y dura 30 minutos
 MOTIVO_AGOTADO = "Permiso de prueba con el tiempo agotado"
 COLUMNAS = {"id_solicitud", "tipo", "sector", "dispositivo", "fase", "fecha_inicio",
-            "fecha_limite", "tiempo_agotado", "cuenta"}
+            "fecha_limite", "tiempo_agotado", "cuenta", "nivel"}
 
 
 @unittest.skipUnless(hay_bd(), "MariaDB no disponible")
