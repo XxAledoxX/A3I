@@ -107,6 +107,8 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El equipo está en mantenimiento';
     END IF;
 
+    -- Sin autor antes del cambio: así el trigger del 025 ve que se pone ahora
+    UPDATE dispositivo SET id_usuario_estado = NULL WHERE id_dispositivo = v_id;
     UPDATE dispositivo SET estado = 'a_revisar', id_usuario_estado = p_id_usuario
     WHERE id_dispositivo = v_id AND estado = 'operativo';
     IF ROW_COUNT() = 0 THEN

@@ -44,6 +44,7 @@ class PruebasSinAtajos(PruebaConTransaccion):
     def test_nadie_quita_los_triggers(self):
         sentencias = [
             "DROP TRIGGER a3i.registrar_consigna",
+            "DROP TRIGGER a3i.autor_estado_dispositivo",
             "DROP TRIGGER a3i_auditoria.registro_sin_cambios",
             "TRUNCATE TABLE a3i_auditoria.registro",
             "ALTER TABLE a3i_auditoria.registro DROP COLUMN detalle",

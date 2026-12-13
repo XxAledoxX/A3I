@@ -62,12 +62,21 @@ BEGIN
     END IF;
 END //
 
--- dispositivo no guarda quién cambia el estado: de momento sale sin usuario
+-- El autor lo ponen los procedimientos que cambian el estado (022 y 028).
+-- Si el estado cambia sin que nadie ponga el autor, sale sin usuario
+CREATE TRIGGER autor_estado_dispositivo BEFORE UPDATE ON dispositivo
+FOR EACH ROW
+BEGIN
+    IF NEW.estado <> OLD.estado AND NEW.id_usuario_estado <=> OLD.id_usuario_estado THEN
+        SET NEW.id_usuario_estado = NULL;
+    END IF;
+END //
+
 CREATE TRIGGER registrar_estado_dispositivo AFTER UPDATE ON dispositivo
 FOR EACH ROW
 BEGIN
     IF NEW.estado <> OLD.estado THEN
-        CALL a3i_auditoria.apuntar(NULL, 'cambiar_estado_dispositivo', 'dispositivo',
+        CALL a3i_auditoria.apuntar(NEW.id_usuario_estado, 'cambiar_estado_dispositivo', 'dispositivo',
                                    NEW.id_dispositivo,
                                    CONCAT(NEW.nombre, ': ', OLD.estado, ' -> ', NEW.estado));
     END IF;

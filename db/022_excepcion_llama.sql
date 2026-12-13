@@ -57,6 +57,8 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El detector ya está en ese estado';
     END IF;
 
+    -- Sin autor antes del cambio: así el trigger del 025 ve que se pone ahora
+    UPDATE dispositivo SET id_usuario_estado = NULL WHERE id_dispositivo = v_id_dispositivo;
     UPDATE dispositivo
     SET estado = p_estado, id_usuario_estado = p_id_usuario
     WHERE id_dispositivo = v_id_dispositivo AND estado = v_estado;
