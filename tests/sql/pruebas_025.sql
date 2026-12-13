@@ -52,8 +52,15 @@ SET a.posicion = 10 WHERE d.nombre = 'bomba_agua';
 UPDATE camara SET giro = 30, inclinacion = -10, zoom = 2, fecha_cambio = NOW(),
        id_usuario_cambio = @seg1;
 
--- 10. cambiar_estado_dispositivo (sin usuario)
-UPDATE dispositivo SET estado = 'mantenimiento' WHERE nombre = 'humidificador';
+-- 10. cambiar_estado_dispositivo: con usuario si lo pone el procedimiento y sin
+-- usuario si el estado cambia sin él. Primero lo que hace marcar_a_revisar (028),
+-- sin su solicitud: cientifico1 pasa el humidificador a a_revisar
+SET @humidificador = (SELECT id_dispositivo FROM dispositivo WHERE nombre = 'humidificador');
+UPDATE dispositivo SET id_usuario_estado = NULL WHERE id_dispositivo = @humidificador;
+UPDATE dispositivo SET estado = 'a_revisar', id_usuario_estado = @cien1
+WHERE id_dispositivo = @humidificador;
+-- Y luego un cambio directo: sale sin usuario, no con el de cientifico1
+UPDATE dispositivo SET estado = 'mantenimiento' WHERE id_dispositivo = @humidificador;
 
 -- 11. login_fallido y 12. bloquear_cuenta
 UPDATE usuario SET intentos_fallidos = intentos_fallidos + 1 WHERE id_usuario = @cien1;
@@ -79,7 +86,7 @@ FROM a3i_auditoria.registro
 WHERE id_registro > @inicio
 ORDER BY id_registro;
 
-SELECT 'Filas nuevas (tienen que ser 16)' AS paso, COUNT(*) AS filas
+SELECT 'Filas nuevas (tienen que ser 17)' AS paso, COUNT(*) AS filas
 FROM a3i_auditoria.registro WHERE id_registro > @inicio;
 
 ROLLBACK;

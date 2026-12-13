@@ -87,7 +87,7 @@ Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es
 
 `db/024_auditoria.sql` crea la BD `a3i_auditoria` con la tabla `registro` (RF-087). Solo admite INSERT y SELECT: dos triggers rechazan cualquier UPDATE o DELETE, también de root. Ningún usuario de la app tiene permisos en ella; las filas las meterán los triggers de RF-088. El reset la borra y la vuelve a crear con una primera fila, `crear_registro`.
 
-`db/025_registro_acciones.sql` (RF-088) pone triggers en `actuador`, `camara`, `dispositivo`, `solicitud`, `aprobacion` y `usuario` que apuntan cada acción con quién la hizo. El autor sale de las columnas que ya lo guardan (`id_usuario_consigna`, `id_ejecutor`, `aprobacion.id_usuario`...). Los cambios de estado de los dispositivos salen sin usuario y en los de cuentas sale la cuenta afectada, porque aún no se guarda quién los hace. Las lecturas y los movimientos del simulador no se apuntan.
+`db/025_registro_acciones.sql` (RF-088) pone triggers en `actuador`, `camara`, `dispositivo`, `solicitud`, `aprobacion` y `usuario` que apuntan cada acción con quién la hizo. El autor sale de las columnas que ya lo guardan (`id_usuario_consigna`, `id_ejecutor`, `aprobacion.id_usuario`...). Los cambios de estado de los dispositivos apuntan quién los hace cuando pasan por un procedimiento (marcar a revisar o cambiar el detector de llama). Un cambio hecho directamente en la BD sale sin usuario. En los de cuentas sale la cuenta afectada, porque aún no se guarda quién los hace. Las lecturas y los movimientos del simulador no se apuntan.
 
 `db/026_consulta_registro.sql` (RF-089) da `consultar_registro`: cada perfil ve su parte (HU-06), con filtros por usuario, acción y fechas, y la propia consulta queda apuntada.
 
