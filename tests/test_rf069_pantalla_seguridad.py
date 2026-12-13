@@ -93,9 +93,10 @@ class PruebasControlador(unittest.TestCase):
         self.addCleanup(mock.patch.stopall)
         self.repositorio.estado_camara.return_value = CAMARA
         self.repositorio.accesos_autorizados.return_value = [ACCESO]
-        self.refrescos = []
+        # Como en PruebasTarjetas: la lambda no captura self
+        refrescos = self.refrescos = []
         self.controlador = ControladorSeguridad(self.panel, 5,
-                                                lambda: self.refrescos.append(True))
+                                                lambda: refrescos.append(True))
 
     def test_carga_la_camara(self):
         self.repositorio.estado_camara.assert_called_with(5)
