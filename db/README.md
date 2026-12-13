@@ -83,7 +83,7 @@ La aplicación no lee las tablas: solo ejecuta procedimientos. Los usuarios de l
 | `a3i_seguridad` | Además, la barrera y la cámara (`db/023_barreras_camaras.sql`) | `accesos_autorizados`, `abrir_barrera`, `cerrar_barrera`, `estado_camara`, `mover_camara` |
 | `a3i_cientificos`, `a3i_seguridad`, `a3i_tech` | El registro de auditoría (`db/026_consulta_registro.sql`) | `a3i_auditoria.consultar_registro` |
 | `a3i_seguridad` | Además, las alarmas de acceso (`db/027_alarmas_acceso.sql`) | `alarmas_acceso`, `atender_alarma_acceso` |
-| `a3i_tech` | Además, el desbloqueo de cuentas (`db/030_cuentas.sql`) | `crear_desbloqueo`, `cuentas_bloqueadas`, `desbloquear_cuenta` |
+| `a3i_tech` | Además, el desbloqueo de cuentas (`db/030_cuentas.sql`) | `crear_desbloqueo`, `desbloquear_cuenta` |
 | `a3i_tech` | Además, desactivar y reactivar cuentas (`db/031_estado_cuentas.sql`) | `cuentas`, `crear_baja`, `crear_reactivacion`, `desactivar_cuenta`, `reactivar_cuenta` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Solo `actualizar_actuadores`. Además, `SELECT` en `a3i.variable` e `INSERT` en `a3i_lecturas.lectura` |
 

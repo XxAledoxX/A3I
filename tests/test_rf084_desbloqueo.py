@@ -45,7 +45,8 @@ SIN_PERMISO = "No tienes un permiso para desbloquear esta cuenta"
 SIN_AUTORIDAD = "No tienes autoridad para decidir esta solicitud"
 LA_PROPIA = "No puedes decidir sobre tu propia solicitud"
 JUSTIFICACION = f"{BLOQUEADA}: bloqueado -> activo"
-COLUMNAS = {"login", "nombre", "perfil", "sector", "id_solicitud", "estado", "fase"}
+COLUMNAS = {"login", "nombre", "perfil", "sector", "estado_cuenta", "id_solicitud", "tipo",
+            "estado", "fase"}
 TEXTO_AVISO = ("Estas cuentas se han bloqueado por demasiados intentos fallidos. "
                "Para desbloquear una, Tech pide el desbloqueo y lo aprueba "
                "el jefe o subjefe de perfil de esa cuenta.")
@@ -105,7 +106,7 @@ class PruebasBD(PruebaConTransaccion):
                     pass
 
     def _fila(self, login: str = "tech1", cuenta: str = BLOQUEADA) -> dict | None:
-        return next((f for f in self._como(login, repositorio.cuentas_bloqueadas)
+        return next((f for f in self._como(login, repositorio.cuentas)
                      if f["login"] == cuenta), None)
 
     def _solicitud(self, login: str, id_solicitud: int) -> dict:
@@ -151,7 +152,7 @@ class PruebasBD(PruebaConTransaccion):
         # Solo a3i_tech tiene permiso para los procedimientos del 030
         llamadas = ((repositorio.crear_desbloqueo,
                      (BLOQUEADA, "normal", "Prueba", DURACION_MIN)),
-                    (repositorio.cuentas_bloqueadas, ()),
+                    (repositorio.cuentas, ()),
                     (repositorio.desbloquear_cuenta, (BLOQUEADA,)))
         for login in ("jefe_cien", "jefe_seg"):
             for funcion, argumentos in llamadas:
@@ -160,21 +161,20 @@ class PruebasBD(PruebaConTransaccion):
                         self._como(login, funcion, *argumentos)
                     self.assertNotIsInstance(error.exception, ErrorRegla)
 
-    # cuentas_bloqueadas
+    # cuentas
 
-    def test_lista_solo_las_bloqueadas(self):
-        filas = self._como("tech1", repositorio.cuentas_bloqueadas)
-        logins = [f["login"] for f in filas]
-        self.assertIn(BLOQUEADA, logins)
-        self.assertNotIn(DESACTIVADA, logins)
-        self.assertNotIn("cientifico1", logins)
+    def test_lista_las_cuentas_con_su_estado(self):
+        filas = self._como("tech1", repositorio.cuentas)
+        estados = {f["login"]: f["estado_cuenta"] for f in filas}
+        self.assertEqual((estados[BLOQUEADA], estados[DESACTIVADA], estados["cientifico1"]),
+                         ("bloqueado", "desactivado", "activo"))
         self.assertEqual(set(filas[0]), COLUMNAS)
 
     def test_trae_la_solicitud_pedida(self):
         id_solicitud = self._pedir()
         fila = self._fila()
-        self.assertEqual((fila["id_solicitud"], fila["estado"], fila["fase"]),
-                         (id_solicitud, "pendiente", None))
+        self.assertEqual((fila["id_solicitud"], fila["tipo"], fila["estado"], fila["fase"]),
+                         (id_solicitud, "desbloqueo_cuenta", "pendiente", None))
 
     # Aprobar
 
@@ -232,19 +232,23 @@ class PruebasBD(PruebaConTransaccion):
 class PruebasEstadoFila(unittest.TestCase):
 
     def test_los_ocho_casos(self):
+        # Cuenta bloqueada y su última solicitud de desbloqueo (las de baja y
+        # reactivación, en test_rf083)
+        pedir = ("—", ["pedir_desbloqueo", "pedir_baja"])
         casos = [
-            ((None, None), ("Bloqueada", "pedir")),
-            (("rechazada", None), ("Bloqueada", "pedir")),
-            (("cancelada", None), ("Bloqueada", "pedir")),
-            (("caducada", None), ("Bloqueada", "pedir")),
-            (("aceptada", "cierre"), ("Bloqueada", "pedir")),
-            (("pendiente", None), ("Esperando aprobación", None)),
-            (("aceptada", "autorizada"), ("Aprobada", "desbloquear")),
-            (("aceptada", "ejecucion"), ("Aprobada", "desbloquear")),
+            ((None, None), pedir),
+            (("rechazada", None), pedir),
+            (("cancelada", None), pedir),
+            (("caducada", None), pedir),
+            (("aceptada", "cierre"), pedir),
+            (("pendiente", None), ("Esperando aprobación", [])),
+            (("aceptada", "autorizada"), ("Aprobada", ["desbloquear"])),
+            (("aceptada", "ejecucion"), ("Aprobada", ["desbloquear"])),
         ]
-        for entrada, esperado in casos:
-            with self.subTest(entrada=entrada):
-                self.assertEqual(estado_fila(*entrada), esperado)
+        for (estado, fase), esperado in casos:
+            with self.subTest(estado=estado, fase=fase):
+                tipo = "desbloqueo_cuenta" if estado else None
+                self.assertEqual(estado_fila("bloqueado", tipo, estado, fase), esperado)
 
     def test_texto_dispositivo_con_cuenta(self):
         self.assertEqual(texto_dispositivo(None, None, BLOQUEADA), f"Cuenta {BLOQUEADA}")
@@ -269,31 +273,31 @@ class PruebasControlador(unittest.TestCase):
                 if nombre in ("iniciar_permiso", "desbloquear_cuenta")]
 
     def test_autorizada_inicia_y_desbloquea(self):
-        self.controlador.desbloquear(BLOQUEADA, 7, "autorizada", "clave")
+        self.controlador.ejecutar("desbloquear", BLOQUEADA, 7, "autorizada", "clave")
         self.reautenticacion.comprobar.assert_called_once_with(
             "tech1", "clave", self.vista.mostrar_error, self.cuenta_bloqueada)
         self.assertEqual(self._llamadas(), ["iniciar_permiso", "desbloquear_cuenta"])
         self.repositorio.iniciar_permiso.assert_called_once_with(5, 7)
         self.repositorio.desbloquear_cuenta.assert_called_once_with(5, BLOQUEADA)
-        self.vista.cuenta_desbloqueada.assert_called_once()
-        self.repositorio.cuentas_bloqueadas.assert_called_once_with(5)
+        self.vista.accion_hecha.assert_called_once_with("desbloquear")
+        self.repositorio.cuentas.assert_called_once_with(5)
 
     def test_en_ejecucion_solo_desbloquea(self):
-        self.controlador.desbloquear(BLOQUEADA, 7, "ejecucion", "clave")
+        self.controlador.ejecutar("desbloquear", BLOQUEADA, 7, "ejecucion", "clave")
         self.assertEqual(self._llamadas(), ["desbloquear_cuenta"])
 
     def test_contrasena_mal_no_llama_a_nada(self):
         self.reautenticacion.comprobar.return_value = False
-        self.controlador.desbloquear(BLOQUEADA, 7, "autorizada", "mal")
+        self.controlador.ejecutar("desbloquear", BLOQUEADA, 7, "autorizada", "mal")
         self.assertEqual(self._llamadas(), [])
-        self.vista.cuenta_desbloqueada.assert_not_called()
+        self.vista.accion_hecha.assert_not_called()
 
     def test_error_de_la_bd_se_ensena_y_recarga(self):
         self.repositorio.desbloquear_cuenta.side_effect = ErrorRegla(SIN_PERMISO)
-        self.controlador.desbloquear(BLOQUEADA, 7, "ejecucion", "clave")
+        self.controlador.ejecutar("desbloquear", BLOQUEADA, 7, "ejecucion", "clave")
         self.vista.mostrar_error.assert_called_once_with(SIN_PERMISO)
-        self.repositorio.cuentas_bloqueadas.assert_called_once_with(5)
-        self.vista.cuenta_desbloqueada.assert_not_called()
+        self.repositorio.cuentas.assert_called_once_with(5)
+        self.vista.accion_hecha.assert_not_called()
 
 
 class PruebasAviso(unittest.TestCase):

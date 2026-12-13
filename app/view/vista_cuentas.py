@@ -1,4 +1,5 @@
-"""Cuentas (Tech): las cuentas bloqueadas, pedir su desbloqueo y desbloquearlas (RF-084)."""
+"""Cuentas (Tech): todas las cuentas, pedir su desbloqueo (RF-084), su baja o su
+reactivación (RF-083) y hacerlo con el permiso aprobado."""
 
 from functools import partial
 
@@ -22,40 +23,85 @@ from app.view.dialogo_contrasena import pedir_contrasena
 from app.view.panel_planta import ETIQUETAS_SECTOR, poner_estado
 from app.view.vista_solicitudes import _celda, campo_duracion, campo_motivo, selector_prioridad
 
-COLUMNAS = ["Login", "Nombre", "Perfil", "Sector", "Estado", ""]
+COLUMNAS = ["Login", "Nombre", "Perfil", "Sector", "Cuenta", "Solicitud", ""]
 
-ESTADO_BLOQUEADA = "Bloqueada"
-ESTADO_ESPERANDO = "Esperando aprobación"
-ESTADO_APROBADA = "Aprobada"
-COLORES_ESTADO = {ESTADO_BLOQUEADA: "alarma", ESTADO_ESPERANDO: "aviso", ESTADO_APROBADA: "ok"}
+# Estado de la cuenta: texto y color
+ETIQUETAS_CUENTA = {
+    "activo": ("Activa", "ok"),
+    "bloqueado": ("Bloqueada", "alarma"),
+    "desactivado": ("Desactivada", "neutro"),
+}
 
-TEXTO_PEDIR = "Pedir desbloqueo"
-TEXTO_DESBLOQUEAR = "Desbloquear"
+# Columna Solicitud: la última viva de este Tech para la cuenta
+SOLICITUD_NINGUNA = "—"
+SOLICITUD_ESPERANDO = "Esperando aprobación"
+SOLICITUD_APROBADA = "Aprobada"
+COLORES_SOLICITUD = {SOLICITUD_ESPERANDO: "aviso", SOLICITUD_APROBADA: "ok"}
 
-MENSAJE_VACIA = "No hay cuentas bloqueadas."
-MENSAJE_PEDIDO = "Desbloqueo pedido. Falta que lo apruebe el jefe o subjefe de perfil."
-MENSAJE_DESBLOQUEADA = "Cuenta desbloqueada."
+# Acciones de los botones: texto y estilo
+ACCIONES = {
+    "pedir_desbloqueo": ("Pedir desbloqueo", "secundario"),
+    "pedir_baja": ("Pedir baja", "secundario"),
+    "pedir_reactivacion": ("Pedir reactivación", "secundario"),
+    "desbloquear": ("Desbloquear", "primario"),
+    "desactivar": ("Desactivar", "peligro"),
+    "reactivar": ("Reactivar", "primario"),
+}
+# Tipo de solicitud que crea cada «Pedir...»
+TIPO_PEDIDO = {
+    "pedir_desbloqueo": "desbloqueo_cuenta",
+    "pedir_baja": "baja_usuario",
+    "pedir_reactivacion": "reactivacion_cuenta",
+}
+# Acción que permite cada tipo una vez aprobado
+ACCION_APROBADA = {
+    "desbloqueo_cuenta": "desbloquear",
+    "baja_usuario": "desactivar",
+    "reactivacion_cuenta": "reactivar",
+}
+# Lo que se puede pedir según el estado de la cuenta, sin solicitud viva
+PEDIDOS_CUENTA = {
+    "bloqueado": ["pedir_desbloqueo", "pedir_baja"],
+    "activo": ["pedir_baja"],
+    "desactivado": ["pedir_reactivacion"],
+}
+PREGUNTAS = {
+    "desbloquear": "¿Desbloquear la cuenta {}?",
+    "desactivar": "¿Desactivar la cuenta {}?",
+    "reactivar": "¿Reactivar la cuenta {}?",
+}
+MENSAJES_HECHO = {
+    "desbloquear": "Cuenta desbloqueada.",
+    "desactivar": "Cuenta desactivada.",
+    "reactivar": "Cuenta reactivada.",
+}
+
+MENSAJE_VACIA = "No hay cuentas."
+MENSAJE_PEDIDO = "Solicitud enviada. Falta que la apruebe el jefe o subjefe de perfil de la cuenta."
 MENSAJE_MOTIVO = "El motivo es obligatorio"
-PREGUNTA_CONTRASENA = "Escribe tu contraseña para confirmar el desbloqueo."
+PREGUNTA_CONTRASENA = "Escribe tu contraseña para confirmar."
 
 
-def estado_fila(estado: str | None, fase: str | None) -> tuple[str, str | None]:
-    """Texto de la columna Estado y acción del botón ("pedir", "desbloquear" o None),
-    según la última solicitud de desbloqueo del usuario para esa cuenta."""
+def estado_fila(estado_cuenta: str, tipo: str | None, estado: str | None,
+                fase: str | None) -> tuple[str, list[str]]:
+    """Texto de la columna Solicitud y acciones de los botones, según el estado de la
+    cuenta y la última solicitud del usuario para ella."""
     if estado == "pendiente":
-        return ESTADO_ESPERANDO, None
+        return SOLICITUD_ESPERANDO, []
     if estado == "aceptada" and fase in ("autorizada", "ejecucion"):
-        return ESTADO_APROBADA, "desbloquear"
-    # Sin solicitud, rechazada, cancelada, caducada o aceptada y ya cerrada
-    return ESTADO_BLOQUEADA, "pedir"
+        accion = ACCION_APROBADA.get(tipo)
+        return SOLICITUD_APROBADA, [accion] if accion else []
+    # Sin solicitud viva: rechazada, cancelada, caducada o aceptada y ya cerrada
+    return SOLICITUD_NINGUNA, list(PEDIDOS_CUENTA.get(estado_cuenta, []))
 
 
-class DialogoDesbloqueo(QDialog):
-    """Motivo, prioridad y duración, con los mismos controles que «Nueva solicitud»."""
+class DialogoPeticion(QDialog):
+    """Motivo, prioridad y duración, con los mismos controles que «Nueva solicitud».
+    El título es el de la acción («Pedir desbloqueo», «Pedir baja»...)."""
 
-    def __init__(self, padre: QWidget | None, login: str) -> None:
+    def __init__(self, padre: QWidget | None, titulo: str, login: str) -> None:
         super().__init__(padre)
-        self.setWindowTitle(TEXTO_PEDIR)
+        self.setWindowTitle(titulo)
         self.setModal(True)
         self.setMinimumWidth(420)
 
@@ -112,14 +158,15 @@ class DialogoDesbloqueo(QDialog):
 
 
 class VistaCuentas(QWidget):
-    """Emite abierta, actualizar_pedido, peticion_pedida(login, prioridad, motivo, duración)
-    y desbloqueo_pedido(login, id_solicitud, fase, contraseña). El controlador le pasa
-    los datos con mostrar_*."""
+    """Emite abierta, actualizar_pedido,
+    peticion_pedida(tipo, login, prioridad, motivo, duración) y
+    ejecucion_pedida(acción, login, id_solicitud, fase, contraseña).
+    El controlador le pasa los datos con mostrar_*."""
 
     abierta = Signal()
     actualizar_pedido = Signal()
-    peticion_pedida = Signal(str, str, str, int)
-    desbloqueo_pedido = Signal(str, int, str, str)
+    peticion_pedida = Signal(str, str, str, str, int)
+    ejecucion_pedida = Signal(str, str, int, str, str)
 
     def __init__(self, titulo: str) -> None:
         super().__init__()
@@ -148,7 +195,7 @@ class VistaCuentas(QWidget):
         columna.setSpacing(10)
 
         cabecera = QHBoxLayout()
-        seccion = QLabel("Cuentas bloqueadas")
+        seccion = QLabel("Cuentas")
         seccion.setProperty("tipo", "seccion")
         self.boton_actualizar = QPushButton("Actualizar")
         self.boton_actualizar.setProperty("tipo", "secundario")
@@ -179,8 +226,8 @@ class VistaCuentas(QWidget):
         super().showEvent(evento)
         self.abierta.emit()
 
-    def mostrar_cuentas(self, filas: list[dict]) -> None:
-        """Pinta lo que devuelve cuentas_bloqueadas."""
+    def mostrar_cuentas(self, filas: list[dict], login_propio: str | None = None) -> None:
+        """Pinta lo que devuelve cuentas. La cuenta del usuario sale sin botones."""
         # Aquí y no arriba: ventana_principal importa este módulo
         from app.view.ventana_principal import ETIQUETAS_PERFIL
 
@@ -196,33 +243,44 @@ class VistaCuentas(QWidget):
             for j, texto in enumerate(textos):
                 self.tabla.setItem(i, j, _celda(texto))
 
-            texto, accion = estado_fila(fila["estado"], fila["fase"])
-            estado = QLabel()
-            estado.setTextFormat(Qt.PlainText)
-            poner_estado(estado, COLORES_ESTADO[texto], texto)
-            self.tabla.setCellWidget(i, 4, self._centrado(estado))
+            texto_cuenta, color = ETIQUETAS_CUENTA.get(
+                fila["estado_cuenta"], (fila["estado_cuenta"], "neutro"))
+            self.tabla.setCellWidget(i, 4, self._centrado(self._estado(color, texto_cuenta)))
 
-            boton = self._boton(fila, accion)
-            if boton is None:
-                self.tabla.removeCellWidget(i, 5)
+            solicitud, acciones = estado_fila(fila["estado_cuenta"], fila["tipo"],
+                                              fila["estado"], fila["fase"])
+            self.tabla.setCellWidget(i, 5, self._centrado(
+                self._estado(COLORES_SOLICITUD.get(solicitud, "neutro"), solicitud)))
+
+            if fila["login"] == login_propio or not acciones:
+                self.tabla.removeCellWidget(i, 6)
             else:
-                self.tabla.setCellWidget(i, 5, self._centrado(boton))
+                self.tabla.setCellWidget(i, 6, self._botones(fila, acciones))
         self.tabla.resizeRowsToContents()
 
-    def _boton(self, fila: dict, accion: str | None) -> QPushButton | None:
-        login = fila["login"]
-        if accion == "pedir":
-            boton = QPushButton(TEXTO_PEDIR)
-            boton.setProperty("tipo", "secundario")
-            boton.clicked.connect(partial(self.pedir_peticion, login))
-            return boton
-        if accion == "desbloquear":
-            boton = QPushButton(TEXTO_DESBLOQUEAR)
-            boton.setProperty("tipo", "primario")
-            boton.clicked.connect(
-                partial(self.pedir_desbloqueo, login, fila["id_solicitud"], fila["fase"]))
-            return boton
-        return None
+    @staticmethod
+    def _estado(color: str, texto: str) -> QLabel:
+        etiqueta = QLabel()
+        etiqueta.setTextFormat(Qt.PlainText)
+        poner_estado(etiqueta, color, texto)
+        return etiqueta
+
+    def _botones(self, fila: dict, acciones: list[str]) -> QWidget:
+        caja = QWidget()
+        botones = QHBoxLayout(caja)
+        botones.setContentsMargins(4, 2, 4, 2)
+        for accion in acciones:
+            texto, estilo = ACCIONES[accion]
+            boton = QPushButton(texto)
+            boton.setProperty("tipo", estilo)
+            if accion in TIPO_PEDIDO:
+                boton.clicked.connect(partial(self.pedir_peticion, accion, fila["login"]))
+            else:
+                boton.clicked.connect(partial(self.pedir_ejecucion, accion, fila["login"],
+                                              fila["id_solicitud"], fila["fase"]))
+            botones.addWidget(boton)
+        botones.addStretch()
+        return caja
 
     def _centrado(self, widget: QWidget) -> QWidget:
         caja = QWidget()
@@ -232,31 +290,32 @@ class VistaCuentas(QWidget):
         fila.addStretch()
         return caja
 
-    def pedir_peticion(self, login: str, *_) -> None:
+    def pedir_peticion(self, accion: str, login: str, *_) -> None:
         """Si se cancela el diálogo, no hace nada."""
-        datos = self.pedir_datos(login)
+        datos = self.pedir_datos(ACCIONES[accion][0], login)
         if datos is not None:
-            self.peticion_pedida.emit(login, *datos)
+            self.peticion_pedida.emit(TIPO_PEDIDO[accion], login, *datos)
 
-    def pedir_desbloqueo(self, login: str, id_solicitud: int, fase: str, *_) -> None:
+    def pedir_ejecucion(self, accion: str, login: str, id_solicitud: int, fase: str,
+                        *_) -> None:
         """Confirmación y después la contraseña (RF-059); si se cancela, no hace nada."""
-        if not self.confirmar(f"¿Desbloquear la cuenta {login}?"):
+        if not self.confirmar(PREGUNTAS[accion].format(login), ACCIONES[accion][0]):
             return
-        contrasena = self.pedir_contrasena_desbloqueo()
+        contrasena = self.pedir_contrasena_accion(ACCIONES[accion][0])
         if contrasena is not None:
-            self.desbloqueo_pedido.emit(login, id_solicitud, fase, contrasena)
+            self.ejecucion_pedida.emit(accion, login, id_solicitud, fase, contrasena)
 
-    def pedir_datos(self, login: str) -> tuple[str, str, int] | None:
+    def pedir_datos(self, titulo: str, login: str) -> tuple[str, str, int] | None:
         """(prioridad, motivo, duración), o None si se cancela."""
-        dialogo = DialogoDesbloqueo(self, login)
+        dialogo = DialogoPeticion(self, titulo, login)
         try:
             return dialogo.datos() if dialogo.exec() == QDialog.Accepted else None
         finally:
             dialogo.deleteLater()
 
-    def confirmar(self, pregunta: str) -> bool:
+    def confirmar(self, pregunta: str, titulo: str) -> bool:
         # A mano y no con QMessageBox.question para poner el texto plano (lleva el login)
-        caja = QMessageBox(QMessageBox.Question, TEXTO_DESBLOQUEAR, pregunta,
+        caja = QMessageBox(QMessageBox.Question, titulo, pregunta,
                            QMessageBox.Yes | QMessageBox.No, self)
         caja.setTextFormat(Qt.PlainText)
         try:
@@ -264,16 +323,16 @@ class VistaCuentas(QWidget):
         finally:
             caja.deleteLater()
 
-    def pedir_contrasena_desbloqueo(self) -> str | None:
+    def pedir_contrasena_accion(self, titulo: str) -> str | None:
         """La contraseña, o None si se cancela."""
-        datos = pedir_contrasena(self, TEXTO_DESBLOQUEAR, PREGUNTA_CONTRASENA)
+        datos = pedir_contrasena(self, titulo, PREGUNTA_CONTRASENA)
         return datos[1] if datos is not None else None
 
     def peticion_enviada(self) -> None:
         self._poner_mensaje("nota", MENSAJE_PEDIDO)
 
-    def cuenta_desbloqueada(self) -> None:
-        self._poner_mensaje("nota", MENSAJE_DESBLOQUEADA)
+    def accion_hecha(self, accion: str) -> None:
+        self._poner_mensaje("nota", MENSAJES_HECHO[accion])
 
     def mostrar_error(self, texto: str) -> None:
         self._poner_mensaje("error", texto)

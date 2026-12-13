@@ -1,4 +1,5 @@
-"""Controlador de Cuentas (Tech): lista las bloqueadas, pide su desbloqueo y desbloquea (RF-084)."""
+"""Controlador de Cuentas (Tech): lista las cuentas, pide su desbloqueo, baja o
+reactivación y lo hace con el permiso aprobado (RF-084, RF-083)."""
 
 from collections.abc import Callable
 
@@ -9,33 +10,49 @@ from app.view.vista_cuentas import VistaCuentas
 
 MENSAJE_SIN_CONEXION = "No se ha podido conectar. Inténtalo más tarde."
 
+# Función del repositorio para cada tipo pedido y para cada acción. Por nombre, para
+# buscarla en el módulo al llamar
+CREAR = {
+    "desbloqueo_cuenta": "crear_desbloqueo",
+    "baja_usuario": "crear_baja",
+    "reactivacion_cuenta": "crear_reactivacion",
+}
+EJECUTAR = {
+    "desbloquear": "desbloquear_cuenta",
+    "desactivar": "desactivar_cuenta",
+    "reactivar": "reactivar_cuenta",
+}
+
 
 class ControladorCuentas:
     def __init__(self, vista: VistaCuentas, id_usuario: int, *, login: str,
                  cuenta_bloqueada: Callable[[], None]) -> None:
         self.vista = vista
         self.id_usuario = id_usuario
-        # Login del usuario de la sesión, para volver a pedir su contraseña (RF-059)
+        # Login del usuario de la sesión: para volver a pedir su contraseña (RF-059)
+        # y para no poner botones en su propia cuenta
         self.login = login
         self.cuenta_bloqueada = cuenta_bloqueada
         vista.abierta.connect(self.cargar)
         vista.actualizar_pedido.connect(self.cargar)
         vista.peticion_pedida.connect(self.pedir)
-        vista.desbloqueo_pedido.connect(self.desbloquear)
+        vista.ejecucion_pedida.connect(self.ejecutar)
 
     def cargar(self) -> None:
         try:
-            filas = repositorio.cuentas_bloqueadas(self.id_usuario)
+            filas = repositorio.cuentas(self.id_usuario)
         except ErrorBaseDatos:
             self.vista.mostrar_error(MENSAJE_SIN_CONEXION)
             return
-        self.vista.mostrar_cuentas(filas)
+        self.vista.mostrar_cuentas(filas, self.login)
 
-    def pedir(self, login: str, prioridad: str, motivo: str, duracion_min: int) -> None:
+    def pedir(self, tipo: str, login: str, prioridad: str, motivo: str,
+              duracion_min: int) -> None:
+        crear = getattr(repositorio, CREAR[tipo])
         try:
-            repositorio.crear_desbloqueo(self.id_usuario, login, prioridad, motivo, duracion_min)
+            crear(self.id_usuario, login, prioridad, motivo, duracion_min)
         except ErrorRegla as error:
-            # Ya pedida o ya desbloqueada mientras la lista estaba abierta
+            # Ya pedida o la cuenta cambió mientras la lista estaba abierta
             self.vista.mostrar_error(str(error))
             self.cargar()
             return
@@ -45,16 +62,21 @@ class ControladorCuentas:
         self.vista.peticion_enviada()
         self.cargar()
 
-    def desbloquear(self, login: str, id_solicitud: int, fase: str, contrasena: str) -> None:
-        """Con la contraseña correcta: empieza el permiso si hace falta y desbloquea.
-        Si el desbloqueo falla, el permiso queda en ejecución y se puede volver a pulsar."""
+    def ejecutar(self, accion: str, login: str, id_solicitud: int, fase: str,
+                 contrasena: str) -> None:
+        """Desbloquear, desactivar o reactivar. Con la contraseña correcta: empieza el
+        permiso si hace falta y hace la acción. Si la acción falla, el permiso queda
+        en ejecución y se puede volver a pulsar."""
+        # Antes de la contraseña: una acción que no está en EJECUTAR da KeyError sin
+        # que cuente como intento
+        hacer = getattr(repositorio, EJECUTAR[accion])
         if not reautenticacion.comprobar(self.login, contrasena, self.vista.mostrar_error,
                                          self.cuenta_bloqueada):
             return
         try:
             if fase == "autorizada":
                 repositorio.iniciar_permiso(self.id_usuario, id_solicitud)
-            repositorio.desbloquear_cuenta(self.id_usuario, login)
+            hacer(self.id_usuario, login)
         except ErrorRegla as error:
             self.vista.mostrar_error(str(error))
             self.cargar()
@@ -62,5 +84,5 @@ class ControladorCuentas:
         except ErrorBaseDatos:
             self.vista.mostrar_error(MENSAJE_SIN_CONEXION)
             return
-        self.vista.cuenta_desbloqueada()
+        self.vista.accion_hecha(accion)
         self.cargar()
