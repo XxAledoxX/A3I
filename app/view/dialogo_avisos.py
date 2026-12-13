@@ -38,7 +38,8 @@ class DialogoAvisos(QDialog):
         self.layout_avisos.setSpacing(8)
 
         explicacion = QLabel("Estas cuentas se han bloqueado por demasiados intentos fallidos. "
-                             "Para desbloquearlas hace falta una solicitud.")
+                             "Para desbloquear una, Tech pide el desbloqueo y lo aprueba "
+                             "el jefe o subjefe de perfil de esa cuenta.")
         explicacion.setWordWrap(True)
         explicacion.setVisible(any(a["tipo"] == "bloqueo_cuenta" for a in avisos))
         self.layout_avisos.addWidget(explicacion)

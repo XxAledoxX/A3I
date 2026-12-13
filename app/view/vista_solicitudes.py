@@ -33,6 +33,7 @@ ETIQUETAS_TIPO = {
     "modificacion_usuario": "Modificación de usuario",
     "cambio_nivel": "Cambio de nivel",
     "acceso_sector": "Acceso a un sector",
+    "desbloqueo_cuenta": "Desbloqueo de cuenta",
 }
 # Tipos que cada perfil puede pedir desde esta pantalla
 TIPOS_PERFIL = {
@@ -81,12 +82,41 @@ def estado_mostrado(estado: str, fase: str | None, agotado=False) -> tuple[str, 
     return COLORES_ESTADO.get(estado, "neutro"), ETIQUETAS_ESTADO.get(estado, estado)
 
 
-def texto_dispositivo(nombre: str | None, consigna: int | None) -> str:
-    """Columna Dispositivo: en la acción restringida, con la consigna pedida (RF-058)."""
+def texto_dispositivo(nombre: str | None, consigna: int | None,
+                      cuenta: str | None = None) -> str:
+    """Columna Dispositivo: en la acción restringida, con la consigna pedida (RF-058);
+    en el desbloqueo, la cuenta (RF-084)."""
+    if cuenta:
+        return f"Cuenta {cuenta}"
     if not nombre:
         return "—"
     etiqueta = ETIQUETAS_DISPOSITIVO.get(nombre, nombre)
     return f"{etiqueta} · {consigna} %" if consigna is not None else etiqueta
+
+
+def selector_prioridad() -> QComboBox:
+    """Desplegable de prioridad, en Normal. También lo usa «Cuentas» (RF-084)."""
+    selector = QComboBox()
+    for prioridad, texto in PRIORIDADES:
+        selector.addItem(texto, prioridad)
+    selector.setCurrentIndex(1)
+    return selector
+
+
+def campo_duracion() -> QSpinBox:
+    """Duración en minutos. El máximo lo comprueba la BD (parametro duracion_max_min)."""
+    duracion = QSpinBox()
+    duracion.setRange(1, 9999)
+    duracion.setValue(DURACION_POR_DEFECTO)
+    duracion.setSuffix(" min")
+    return duracion
+
+
+def campo_motivo() -> QLineEdit:
+    motivo = QLineEdit()
+    motivo.setMaxLength(255)
+    motivo.setPlaceholderText("Para qué hace falta")
+    return motivo
 
 
 def _celda(texto: str) -> QTableWidgetItem:
@@ -166,20 +196,9 @@ class VistaSolicitudes(QWidget):
         self.etiqueta_consigna = QLabel("Consigna")
         self.etiqueta_consigna.setProperty("tipo", "etiqueta")
 
-        self.selector_prioridad = QComboBox()
-        for prioridad, texto in PRIORIDADES:
-            self.selector_prioridad.addItem(texto, prioridad)
-        self.selector_prioridad.setCurrentIndex(1)
-
-        # El máximo lo comprueba la BD (parametro duracion_max_min)
-        self.duracion = QSpinBox()
-        self.duracion.setRange(1, 9999)
-        self.duracion.setValue(DURACION_POR_DEFECTO)
-        self.duracion.setSuffix(" min")
-
-        self.motivo = QLineEdit()
-        self.motivo.setMaxLength(255)
-        self.motivo.setPlaceholderText("Para qué hace falta")
+        self.selector_prioridad = selector_prioridad()
+        self.duracion = campo_duracion()
+        self.motivo = campo_motivo()
 
         self.boton_enviar = QPushButton("Enviar")
         self.boton_enviar.setProperty("tipo", "primario")
@@ -362,7 +381,7 @@ class VistaSolicitudes(QWidget):
             textos = [
                 fila["fecha_creacion"].strftime("%d/%m/%Y %H:%M"),
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
-                texto_dispositivo(fila["dispositivo"], fila.get("consigna")),
+                texto_dispositivo(fila["dispositivo"], fila.get("consigna"), fila.get("cuenta")),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
             ]
             for j, texto in enumerate(textos):

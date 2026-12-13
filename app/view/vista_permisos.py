@@ -15,10 +15,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.view.panel_equipos import ETIQUETAS_DISPOSITIVO
 from app.view.panel_planta import ETIQUETAS_SECTOR, poner_estado
 from app.view.vista_solicitudes import (
-    COLORES_FASE, ETIQUETA_AGOTADO, ETIQUETAS_FASE, ETIQUETAS_TIPO, _celda,
+    COLORES_FASE, ETIQUETA_AGOTADO, ETIQUETAS_FASE, ETIQUETAS_TIPO, _celda, texto_dispositivo,
 )
 
 COLUMNAS = ["Tipo", "Sector", "Dispositivo", "Fase", "Inicio", "Fecha límite", ""]
@@ -105,11 +104,10 @@ class VistaPermisos(QWidget):
         self.vacia.setVisible(not filas)
         self.tabla.setRowCount(len(filas))
         for i, fila in enumerate(filas):
-            dispositivo = fila["dispositivo"]
             textos = [
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
-                ETIQUETAS_DISPOSITIVO.get(dispositivo, dispositivo) if dispositivo else "—",
+                texto_dispositivo(fila["dispositivo"], None, fila.get("cuenta")),
             ]
             for j, texto in enumerate(textos):
                 self.tabla.setItem(i, j, _celda(texto))
