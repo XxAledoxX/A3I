@@ -106,7 +106,7 @@ BEGIN
               s.fecha_inicio + INTERVAL s.duracion_min MINUTE) AS fecha_limite,
            s.fase = 'ejecucion'
                AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado,
-           cu.login AS cuenta
+           cu.login AS cuenta, o.nivel AS nivel
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario AND s.estado = 'aceptada'
     JOIN sector se ON se.id_sector = s.id_sector

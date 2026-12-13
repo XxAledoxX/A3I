@@ -36,7 +36,7 @@ El reset los ejecuta en orden de número. No hay 002.
 | 007 | `007_control_acceso.sql` | Usuarios de BD de la app y procedimientos del login y del panel | RF-013 |
 | 008 | `008_tls.sql` | `REQUIRE SSL` para los usuarios de BD de la app | RF-016 |
 | 009 | `009_historico.sql` | `historico_lecturas`: lecturas entre dos fechas, agrupadas en tramos | RF-033 |
-| 010 | `010_solicitudes.sql` | Solicitudes, sus objetivos y aprobaciones, y parámetros. El tipo incluye `desbloqueo_cuenta` (RF-084) y `reactivacion_cuenta` (RF-083) | RF-074 |
+| 010 | `010_solicitudes.sql` | Solicitudes, sus objetivos y aprobaciones, y parámetros. El tipo incluye `desbloqueo_cuenta` (RF-084) y `reactivacion_cuenta` (RF-083). El objetivo guarda el nivel pedido en un cambio de nivel (RF-026) | RF-074 |
 | 011 | `011_alertas.sql` | Alertas, el trigger `detectar_alerta` y `alertas_usuario` | RF-039 |
 | 012 | `012_notificaciones.sql` | Aviso a los jefes cuando se bloquea una cuenta | RF-006 |
 | 013 | `013_procedimientos_solicitud.sql` | Crear, ver y cancelar solicitudes | RF-075 |
@@ -49,6 +49,7 @@ El reset los ejecuta en orden de número. No hay 002.
 | 024 | `024_auditoria.sql` | BD `a3i_auditoria` con la tabla `registro`. Los triggers no dejan cambiar ni borrar filas | RF-087 |
 | 030 | `030_cuentas.sql` | Desbloqueo de cuentas con un permiso de Tech de un solo uso (`permiso_cuenta`) | RF-084, RF-085 |
 | 031 | `031_estado_cuentas.sql` | Desactivar y reactivar cuentas con el mismo permiso, y la lista de cuentas de Tech | RF-083 |
+| 032 | `032_cambio_nivel.sql` | Cambio de nivel de una cuenta con el mismo permiso; lo aprueba Seguridad | RF-026 |
 
 ## Pruebas de restricciones
 
@@ -65,6 +66,7 @@ sudo mariadb < tests/sql/pruebas_025.sql
 sudo mariadb --force < tests/sql/pruebas_027.sql
 sudo mariadb < tests/sql/pruebas_030.sql
 sudo mariadb < tests/sql/pruebas_031.sql
+sudo mariadb --force < tests/sql/pruebas_032.sql
 ```
 
 En Mac con Homebrew, root entra con `mariadb`, sin `sudo`: `mariadb --force < tests/sql/pruebas_010.sql`.
@@ -85,6 +87,7 @@ La aplicación no lee las tablas: solo ejecuta procedimientos. Los usuarios de l
 | `a3i_seguridad` | Además, las alarmas de acceso (`db/027_alarmas_acceso.sql`) | `alarmas_acceso`, `atender_alarma_acceso` |
 | `a3i_tech` | Además, el desbloqueo de cuentas (`db/030_cuentas.sql`) | `crear_desbloqueo`, `desbloquear_cuenta` |
 | `a3i_tech` | Además, desactivar y reactivar cuentas (`db/031_estado_cuentas.sql`) | `cuentas`, `crear_baja`, `crear_reactivacion`, `desactivar_cuenta`, `reactivar_cuenta` |
+| `a3i_tech` | Además, el cambio de nivel (`db/032_cambio_nivel.sql`) | `crear_cambio_nivel`, `cambiar_nivel` |
 | `a3i_simulador` | El simulador de lecturas (`db/006_lecturas_historico.sql`) | Solo `actualizar_actuadores`. Además, `SELECT` en `a3i.variable` e `INSERT` en `a3i_lecturas.lectura` |
 
 Los procedimientos de datos solo devuelven algo si el usuario de BD que llama es el del perfil del usuario: desde DBeaver con root salen vacíos.

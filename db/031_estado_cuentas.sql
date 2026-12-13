@@ -167,14 +167,15 @@ BEGIN
     WHERE id_usuario = v_cuenta AND estado = 'desactivado';
 END //
 
--- Todas las cuentas, con la última solicitud de desbloqueo, baja o reactivación que este
--- Tech pidió para cada una (NULL si no hay). Vacío si no llama un Tech activo con a3i_tech
+-- Todas las cuentas, con la última solicitud de desbloqueo, baja, reactivación o cambio de
+-- nivel (RF-026) que este Tech pidió para cada una (NULL si no hay). nivel_pedido es el de
+-- ese cambio de nivel. Vacío si no llama un Tech activo con a3i_tech
 CREATE PROCEDURE cuentas(IN p_id_usuario INT)
 BEGIN
     CALL caducar_permisos();
 
     SELECT c.login, c.nombre, c.perfil, se.nombre AS sector, c.estado AS estado_cuenta,
-           s.id_solicitud, s.tipo, s.estado, s.fase
+           s.id_solicitud, s.tipo, s.estado, s.fase, os.nivel AS nivel_pedido, c.nivel
     FROM usuario t
     CROSS JOIN usuario c
     JOIN sector se ON se.id_sector = c.id_sector
@@ -182,9 +183,11 @@ BEGIN
         (SELECT MAX(s2.id_solicitud)
          FROM solicitud s2
          JOIN objetivo_solicitud o2 ON o2.id_solicitud = s2.id_solicitud
-         WHERE s2.tipo IN ('desbloqueo_cuenta', 'baja_usuario', 'reactivacion_cuenta')
+         WHERE s2.tipo IN ('desbloqueo_cuenta', 'baja_usuario', 'reactivacion_cuenta',
+                           'cambio_nivel')
            AND s2.id_solicitante = t.id_usuario
            AND o2.id_usuario = c.id_usuario)
+    LEFT JOIN objetivo_solicitud os ON os.id_solicitud = s.id_solicitud
     WHERE t.id_usuario = p_id_usuario
       AND t.estado = 'activo'
       AND t.perfil = 'tech'
