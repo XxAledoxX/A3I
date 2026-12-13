@@ -32,12 +32,18 @@ BEGIN
                    u.perfil = 'cientificos'
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
                    AND se.nivel <= u.nivel
+               -- Desbloqueo: jefe o subjefe del perfil de la cuenta, sin mirar el nivel
+               WHEN s.tipo = 'desbloqueo_cuenta' THEN
+                   u.perfil = cu.perfil
+                   AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
                ELSE FALSE
            END
     INTO v_puede
     FROM solicitud s
     JOIN sector se ON se.id_sector = s.id_sector
     JOIN usuario u ON u.id_usuario = p_id_usuario
+    LEFT JOIN objetivo_solicitud o ON o.id_solicitud = s.id_solicitud
+    LEFT JOIN usuario cu ON cu.id_usuario = o.id_usuario
     WHERE s.id_solicitud = p_id_solicitud
       AND s.id_solicitante <> p_id_usuario
       AND u.estado = 'activo';
@@ -50,13 +56,14 @@ CREATE PROCEDURE por_aprobar(IN p_id_usuario INT)
 BEGIN
     SELECT s.id_solicitud, s.tipo, s.prioridad, sol.nombre AS solicitante,
            se.nombre AS sector, d.nombre AS dispositivo, s.motivo, s.duracion_min,
-           s.fecha_creacion, o.consigna
+           s.fecha_creacion, o.consigna, cu.login AS cuenta
     FROM usuario u
     JOIN solicitud s ON s.estado = 'pendiente'
     JOIN usuario sol ON sol.id_usuario = s.id_solicitante
     JOIN sector se ON se.id_sector = s.id_sector
     LEFT JOIN objetivo_solicitud o ON o.id_solicitud = s.id_solicitud
     LEFT JOIN dispositivo d ON d.id_dispositivo = o.id_dispositivo
+    LEFT JOIN usuario cu ON cu.id_usuario = o.id_usuario
     WHERE u.id_usuario = p_id_usuario
       AND u.estado = 'activo'
       AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1)
@@ -98,7 +105,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La solicitud ya no está pendiente';
     END IF;
     IF v_tipo NOT IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo',
-                      'accion_restringida') THEN
+                      'accion_restringida', 'desbloqueo_cuenta') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Aún no está decidido quién aprueba este tipo';
     END IF;
     IF NOT puede_aprobar(p_id_usuario, p_id_solicitud) THEN
