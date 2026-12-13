@@ -7,7 +7,7 @@
 #let con-alarmas = true        // RF-071
 #let con-configuracion = true  // RF-091
 #let con-resoluciones = true   // RF-019
-#let con-desbloqueo = false    // desbloqueo de cuentas por solicitud
+#let con-desbloqueo = true     // desbloqueo de cuentas por solicitud
 
 #show table: it => block(breakable: false, it)
 #show: documento.with(cabecera: "Proyecto de Ingeniería I · Equipo A3I",
@@ -62,11 +62,9 @@ Escribe tu usuario y tu contraseña y pulsa «Iniciar sesión». Se abre la vent
   ("No se ha podido conectar. Inténtalo más tarde.", "No hay conexión con la base de datos."),
 )
 
-*Al quinto fallo la cuenta se bloquea.* Al entrar sale el mismo mensaje de siempre.
-#if con-desbloqueo [Con la cuenta bloqueada no se puede entrar, así que avisa a Tech en persona o por
-teléfono: es quien pide el desbloqueo (parte 6).] else [Si estás seguro de tu contraseña, avisa a tu
-jefe de perfil. La app no tiene todavía una pantalla para desbloquear cuentas: lo hace quien
-administra la base de datos.]
+*Al quinto fallo la cuenta se bloquea.* Al entrar sale el mismo mensaje de siempre. Con la
+cuenta bloqueada no se puede entrar, así que avisa a Tech en persona o por teléfono: es quien
+pide el desbloqueo (parte 6).
 
 Para salir, pulsa «Cerrar sesión» arriba a la derecha.
 
@@ -89,8 +87,8 @@ pantalla que estés:
 #if con-resoluciones [Si la pantalla es pequeña, la ventana se abre a su tamaño y, cuando algo no
 cabe, sale una barra para desplazarse.]
 
-Las secciones «Cronología», «Niveles»#if not con-desbloqueo [, «Cuentas»] y «Configuración» están en el menú, pero
-todavía no tienen contenido.
+Las secciones «Cronología», «Niveles» y «Configuración» están en el menú, pero todavía no
+tienen contenido.
 
 == Pedir algo: Mis solicitudes
 
@@ -103,7 +101,7 @@ Lo que tu nivel no te deja hacer se pide con una solicitud. Si la aprueban, te d
   columnas: (1fr, 2.6fr), cabeceras: ("Perfil", "Qué puede pedir"), mono-primera: false,
   ("Científicos", "Revisión, acceso a un sector y acción restringida (parte 3)"),
   ("Seguridad", "Revisión y acceso a un sector"),
-  ("Tech", "Cambio en un equipo, mantenimiento, revisión y acceso a un sector"),
+  ("Tech", "Cambio en un equipo, mantenimiento, revisión y acceso a un sector. Lo de las cuentas se pide en «Cuentas» (parte 6)"),
 )
 
 #captura("comun/solicitudes.png", ancho: 85%)
@@ -114,6 +112,7 @@ Lo que tu nivel no te deja hacer se pide con una solicitud. Si la aprueban, te d
 
 Debajo está la lista con tus solicitudes y su estado. Mientras esté «Pendiente» se puede
 «Cancelar». La lista no se actualiza sola: pulsa «Actualizar» para ver si ya te han contestado.
+Las solicitudes de cuentas también salen aquí, con la cuenta en la columna «Dispositivo».
 
 #mensajes(
   ("Solicitud enviada.", "Se ha creado."),
@@ -181,7 +180,7 @@ acciones más recientes. Cada búsqueda también queda apuntada.
 #tabla(
   columnas: (0.8fr, 2.8fr), cabeceras: ("Perfil", "Qué ve, además de lo que hace su perfil"), mono-primera: false,
   ("Científicos", "Consignas, cambios de estado de los equipos, solicitudes de su perfil y gestión de alertas, menos las de la llama."),
-  ("Seguridad", "Barrera, cámara, inicios de sesión fallidos, accesos a sectores y alertas de la llama. Los jefes y subjefes de perfil ven también los bloqueos de cuentas y los cambios de nivel."),
+  ("Seguridad", "Barrera, cámara, inicios de sesión fallidos, accesos a sectores y alertas de la llama. Los jefes y subjefes de perfil ven también los bloqueos, desbloqueos, bajas y reactivaciones de cuentas y los cambios de nivel."),
   ("Tech", "Las solicitudes de su perfil."),
 )
 
@@ -332,7 +331,7 @@ que al entrar: al quinto se bloquea la cuenta y se cierra la sesión.
   columnas: (1fr, 2.8fr), cabeceras: ("Rango", "Qué ve y qué hace"), mono-primera: false,
   ("Empleado", "Su sector. Puede ser el encargado de una alerta."),
   ("Jefe o subjefe de sector", "Su sector. Además gestiona sus alertas y, si tiene un nivel más que el sector, aprueba sus solicitudes."),
-  ("Jefe o subjefe de perfil", "Los sectores de Científicos hasta su nivel. Gestiona sus alertas, aprueba las acciones restringidas y recibe los avisos de las cuentas de su perfil."),
+  ("Jefe o subjefe de perfil", "Los sectores de Científicos hasta su nivel. Gestiona sus alertas, aprueba las acciones restringidas y el desbloqueo, la baja y la reactivación de las cuentas de Científicos, y recibe los avisos de las cuentas de su perfil."),
 )
 
 = 4. Seguridad
@@ -397,32 +396,40 @@ está atendida».
   columnas: (1fr, 2.8fr), cabeceras: ("Rango", "Qué ve y qué hace"), mono-primera: false,
   ("Empleado", [Maneja la barrera y la cámara#if con-alarmas [ y atiende las alarmas de acceso]. Ve las alertas de la llama, pero no las gestiona.]),
   ("Jefe o subjefe de sector", "Lo mismo. Además, si tiene un nivel más que el sector general, aprueba sus solicitudes."),
-  ("Jefe o subjefe de perfil", "Lo mismo. Además gestiona las alertas de la llama, aprueba lo del sector crítico si tiene nivel 4 y recibe los avisos de todas las cuentas bloqueadas."),
+  ("Jefe o subjefe de perfil", "Lo mismo. Además gestiona las alertas de la llama, aprueba el desbloqueo, la baja y la reactivación de las cuentas de Seguridad y recibe los avisos de todas las cuentas bloqueadas. Si tiene nivel 4, aprueba también lo del sector crítico y los cambios de nivel de cualquier cuenta."),
 )
 
 = 5. Jefes y subjefes
 
 == Por aprobar
 
-*Quién la ve:* jefes y subjefes de Científicos y de Seguridad#if con-desbloqueo [, y los de perfil de Tech]. Cada uno ve solo lo que puede decidir:
+*Quién la ve:* jefes y subjefes de Científicos y de Seguridad, y los de perfil de Tech. Cada uno
+ve solo lo que puede decidir:
 
 #tabla(
   columnas: (1.7fr, 2fr), cabeceras: ("Solicitud", "Quién la decide"), mono-primera: false,
   ("Acceso, revisión, mantenimiento o cambio de equipo en el sector general o en el científico", "El jefe o subjefe de ese sector, con un nivel más que el sector."),
   ("Lo mismo en el sector crítico", "El jefe o subjefe de perfil de Seguridad con nivel 4."),
   ("Acción restringida", "El jefe o subjefe de perfil de Científicos con el nivel del sector o más."),
-  ..if con-desbloqueo { (("Desbloqueo de una cuenta", "El jefe o subjefe de perfil del perfil de esa cuenta."),) },
+  ("Desbloqueo de cuenta", "El jefe o subjefe de perfil del perfil de esa cuenta, tenga el nivel que tenga."),
+  ("Baja de usuario", "El jefe o subjefe de perfil del perfil de esa cuenta, tenga el nivel que tenga."),
+  ("Reactivación de cuenta", "El jefe o subjefe de perfil del perfil de esa cuenta, tenga el nivel que tenga."),
+  ("Cambio de nivel", "El jefe o subjefe de perfil de Seguridad con nivel 4."),
 )
 
 #captura("comun/por-aprobar.png", ancho: 85%)
+
+#captura("aaron/por-aprobar-cuentas.png", ancho: 85%)
+#nota[Lo que ve el jefe de perfil de Tech: las solicitudes de las cuentas de Tech. En la columna
+«Dispositivo» sale la cuenta.]
 
 - *Aprobar* pide un comentario, que es opcional, y tu contraseña.
 - *Rechazar* pide solo el comentario.
 
 #captura("comun/aprobar.png", ancho: 24%)
 
-Con una aprobación basta. Nadie decide sobre sus propias solicitudes. La lista no se actualiza
-sola: pulsa «Actualizar».
+Con una aprobación basta. Nadie decide sobre sus propias solicitudes ni sobre las de su propia
+cuenta. La lista no se actualiza sola: pulsa «Actualizar».
 
 #mensajes(
   ("La solicitud ya no está pendiente", "Otro la ha decidido antes o la han cancelado."),
@@ -440,10 +447,10 @@ sola: pulsa «Actualizar».
   ("Cambio en el detector de llama", "A los jefes de Seguridad y a los de Tech, con el motivo y quién lo hizo."),
 )
 
-#captura("alejandro/dialogo-avisos-llama.png", ancho: 42%)
+#captura("aaron/dialogo-avisos.png", ancho: 42%)
 
-«Marcar como leído» quita el aviso de la lista, pero la cuenta sigue bloqueada.#if con-desbloqueo [ Para
-desbloquearla, Tech lo pide y lo aprueba el jefe o subjefe de perfil de esa cuenta.]
+«Marcar como leído» quita el aviso de la lista, pero la cuenta sigue bloqueada. Para
+desbloquearla, Tech lo pide y lo aprueba el jefe o subjefe de perfil de esa cuenta (parte 6).
 
 = 6. Tech
 
@@ -454,7 +461,7 @@ Es la primera pantalla: el detector de llama y el estado de los equipos de tu se
 #captura("alejandro/dispositivos-mantenimiento.png", ancho: 70%)
 
 #if con-configuracion [
-#captura("alejandro/dispositivos-equipos.png", ancho: 70%)
+#captura("aaron/dispositivos-equipos.png", ancho: 70%)
 #nota[Lo que ve el jefe de perfil de Tech: los equipos de todos los sectores.]
 ]
 
@@ -501,29 +508,74 @@ como justificación.
 )
 ]
 
-#if con-desbloqueo [
-== Desbloquear una cuenta
+== Cuentas
 
-*Quién:* cualquier usuario de Tech, en «Cuentas», donde salen las cuentas bloqueadas.
+*Quién:* cualquier usuario de Tech. Salen todas las cuentas y, en cada una, la última solicitud
+que has pedido tú para ella.
 
-+ Pulsa «Pedir desbloqueo» y escribe el motivo, la prioridad y la duración.
-+ Lo aprueba el jefe o subjefe de perfil del perfil de esa cuenta, en «Por aprobar».
-+ Vuelve a «Cuentas» y pulsa «Desbloquear». Solo puede hacerlo quien lo pidió. Confirma y escribe
-  tu contraseña.
+#captura("aaron/cuentas.png")
 
-La cuenta vuelve a estar activa, con los intentos a 0, y el permiso se cierra solo. Nadie aprueba su
-propia solicitud. Si están bloqueados el jefe y el subjefe de un mismo perfil, lo hace quien
+#tabla(
+  columnas: (1fr, 2.6fr), cabeceras: ("Columna", "Qué enseña"), mono-primera: false,
+  ([*Cuenta*], "Activa (verde), Bloqueada (rojo) o Desactivada (gris)."),
+  ([*Solicitud*], "«—» si no tienes ninguna en marcha para esa cuenta, «Esperando aprobación» o «Aprobada»."),
+)
+
+Lo que se puede pedir depende de cómo está la cuenta. Tu propia cuenta sale sin botones.
+
+#tabla(
+  columnas: (1fr, 2.6fr), cabeceras: ("Cuenta", "Botones"), mono-primera: false,
+  ("Activa", "«Pedir baja» y «Pedir cambio de nivel»"),
+  ("Bloqueada", "«Pedir desbloqueo» y «Pedir baja»"),
+  ("Desactivada", "«Pedir reactivación»"),
+)
+
+Los cuatro se hacen igual. Por ejemplo, para desbloquear una cuenta:
+
++ *Pídelo.* Pulsa «Pedir desbloqueo», escribe el motivo, que es obligatorio, y elige la prioridad
+  y la duración. En el cambio de nivel eliges también el nivel nuevo, de 1 a 4.
++ *Espera a que lo aprueben* en «Por aprobar» (parte 5). Mientras, pone «Esperando aprobación».
++ *Hazlo.* Cuando ponga «Aprobada», pulsa «Desbloquear» («Desactivar», «Reactivar» o «Cambiar
+  nivel»), confirma y escribe tu contraseña. Solo puede hacerlo quien lo pidió.
+
+#captura("aaron/pedir-desbloqueo.png", ancho: 42%)
+
+El permiso se inicia y se cierra solo: no hace falta ir a «Mis permisos activos». Tienes 60
+minutos desde que te lo aprueban; después caduca y hay que pedirlo otra vez. El cambio queda
+guardado como justificación.
+
+- *Desbloquear* y *reactivar* dejan la cuenta activa y con los intentos a 0.
+- *Desactivar* vale para una cuenta activa o bloqueada.
+- *Cambiar nivel* no deja bajar del nivel del sector de la cuenta.
+
+Si están bloqueados el jefe y el subjefe de un mismo perfil, el desbloqueo lo hace quien
 administra la base de datos.
-]
+
+#mensajes(
+  ("Solicitud enviada. Falta que la apruebe el jefe o subjefe de perfil de la cuenta.", "Se ha creado la solicitud."),
+  ("El motivo es obligatorio", "No has escrito el motivo."),
+  ("Ya has pedido el desbloqueo / la baja / la reactivación de esta cuenta", "Ya tienes una esperando aprobación o aprobada para esa cuenta."),
+  ("Ya has pedido un cambio de nivel para esta cuenta", "Lo mismo, con el cambio de nivel."),
+  ("La cuenta no está bloqueada / no está desactivada / no está activa", "La cuenta ha cambiado mientras tenías la lista abierta."),
+  ("La cuenta ya está desactivada", "Otra persona la ha desactivado antes."),
+  ("La cuenta ya tiene ese nivel", "Has elegido el nivel que ya tiene."),
+  ("El nivel no puede ser menor que el del sector de la cuenta", "No podría entrar en su propio sector."),
+  ("El permiso ha caducado", "No lo has usado en los 60 minutos desde la aprobación."),
+  ("No tienes un permiso para desbloquear esta cuenta", "Se ha acabado la duración del permiso. Igual con desactivar, reactivar y cambiar el nivel."),
+  ("El permiso ya se ha usado", "Ya lo has usado antes."),
+  ("Contraseña incorrecta", "No se ha hecho. Cuenta como intento fallido."),
+  ("Cuenta desbloqueada. / Cuenta desactivada. / Cuenta reactivada. / Nivel cambiado.", "Hecho. El permiso queda cerrado."),
+)
+
+#nota[En el cambio de nivel, «Solicitud enviada» dice lo mismo, pero ese lo aprueba el jefe o
+subjefe de perfil de Seguridad con nivel 4.]
 
 == Según tu rango
 
 #tabla(
   columnas: (1fr, 2.8fr), cabeceras: ("Rango", "Qué ve y qué hace"), mono-primera: false,
-  ("Empleado", "Los equipos de su sector."),
-  ("Jefe o subjefe de perfil", "Los equipos de los sectores hasta su nivel. Recibe los avisos de las cuentas de Tech y del detector de llama."),
+  ("Empleado", "Los equipos de su sector. Pide y hace los cambios de cuentas."),
+  ("Jefe o subjefe de perfil", "Los equipos de los sectores hasta su nivel. Tiene «Por aprobar»: aprueba el desbloqueo, la baja y la reactivación de las cuentas de Tech. Recibe los avisos de las cuentas de Tech y del detector de llama."),
 )
 
-#if con-desbloqueo [El jefe y el subjefe de perfil aprueban los desbloqueos de cuentas de Tech. Las
-solicitudes de los equipos las deciden los jefes del sector donde están.] else [Tech no aprueba
-solicitudes: las de los equipos las deciden los jefes del sector donde están.]
+Las solicitudes de los equipos las deciden los jefes del sector donde están.
