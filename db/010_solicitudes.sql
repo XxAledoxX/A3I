@@ -20,7 +20,7 @@ CREATE TABLE solicitud (
     id_solicitud         INT               NOT NULL AUTO_INCREMENT,
     tipo                 ENUM('cambio_equipo', 'mantenimiento', 'revision', 'accion_restringida',
                               'alta_usuario', 'baja_usuario', 'modificacion_usuario',
-                              'cambio_nivel', 'acceso_sector') NOT NULL,
+                              'cambio_nivel', 'acceso_sector', 'desbloqueo_cuenta') NOT NULL,
     prioridad            ENUM('baja', 'normal', 'alta') NOT NULL DEFAULT 'normal',
     estado               ENUM('pendiente', 'aceptada', 'rechazada', 'cancelada', 'caducada')
                                            NOT NULL DEFAULT 'pendiente',

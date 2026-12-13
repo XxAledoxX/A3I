@@ -23,12 +23,13 @@ BEGIN
             WHERE a.id_solicitud = s.id_solicitud AND a.decision = 'aceptada') AS aprobaciones,
            s.estado = 'aceptada' AND s.fase = 'ejecucion'
                AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado,
-           o.consigna
+           o.consigna, cu.login AS cuenta
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario
     JOIN sector se ON se.id_sector = s.id_sector
     LEFT JOIN objetivo_solicitud o ON o.id_solicitud = s.id_solicitud
     LEFT JOIN dispositivo d ON d.id_dispositivo = o.id_dispositivo
+    LEFT JOIN usuario cu ON cu.id_usuario = o.id_usuario
     WHERE u.id_usuario = p_id_usuario
       AND u.estado = 'activo'
       AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1)

@@ -1,0 +1,3 @@
+Aarón Peñafiel
+RF-085
+Permiso de Tech ligado a una solicitud para las acciones sobre cuentas (función permiso_cuenta), usado primero por el desbloqueo.

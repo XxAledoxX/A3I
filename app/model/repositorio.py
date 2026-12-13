@@ -530,3 +530,30 @@ def insertar_lectura(id_variable: int, valor: float) -> None:
 def actualizar_actuadores() -> None:
     """Acerca cada actuador a su consigna lo que avanza en una vuelta del simulador."""
     _ejecutar("CALL actualizar_actuadores()", (), _credenciales_simulador())
+
+
+# Desbloqueo de cuentas (RF-084), con a3i_tech
+
+def crear_desbloqueo(id_usuario: int, login: str, prioridad: str, motivo: str,
+                     duracion_min: int) -> int:
+    """Pide el desbloqueo de una cuenta bloqueada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_desbloqueo(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def cuentas_bloqueadas(id_usuario: int) -> list[dict]:
+    """Cuentas bloqueadas con la última solicitud de desbloqueo del usuario para cada una."""
+    return _consultar_todos(
+        "CALL cuentas_bloqueadas(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def desbloquear_cuenta(id_usuario: int, login: str) -> None:
+    """Desbloquea la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL desbloquear_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
