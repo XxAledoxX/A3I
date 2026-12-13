@@ -1,9 +1,12 @@
-"""Simulador de lecturas: mete una lectura de cada variable cada pocos segundos.
+"""Simulador de lecturas: mete una lectura de cada variable cada pocos segundos
+y, en la misma vuelta, acerca los actuadores a su consigna.
 
     python simulador.py                   # valores normales, hasta Ctrl+C
     python simulador.py --fuera-de-rango  # una variable se sale de su rango
     python simulador.py --fuego           # el detector de llama marca fuego
     python simulador.py --una-vez         # solo una tanda de lecturas
+    python simulador.py --sin-actuadores  # solo lecturas, los actuadores no se mueven
+    python simulador.py --sin-conexion caudal  # esa variable deja de mandar lecturas
 """
 
 import argparse
@@ -51,16 +54,30 @@ def generar_lecturas(variables: list[dict], fuera_de_rango: bool = False,
     return lecturas
 
 
+def sin_variables(variables: list[dict], nombres: list[str]) -> list[dict]:
+    """Quita las variables que no tienen que mandar lecturas (sensor virtual, RF-051)."""
+    return [v for v in variables if v["nombre"] not in nombres]
+
+
+def mover_actuadores() -> None:
+    repositorio.actualizar_actuadores()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Simulador de lecturas de A3I")
     parser.add_argument("--fuera-de-rango", action="store_true",
                         help="cada tanda, una variable fuera de su rango normal")
     parser.add_argument("--fuego", action="store_true", help="el detector de llama marca fuego")
     parser.add_argument("--una-vez", action="store_true", help="solo una tanda y termina")
+    parser.add_argument("--sin-actuadores", action="store_true",
+                        help="solo lecturas, sin mover los actuadores")
+    parser.add_argument("--sin-conexion", action="append", default=[], metavar="VARIABLE",
+                        help="esa variable no manda lecturas y su sensor sale sin conexión "
+                             "(se puede repetir)")
     args = parser.parse_args()
 
     try:
-        variables = repositorio.variables_simulador()
+        variables = sin_variables(repositorio.variables_simulador(), args.sin_conexion)
         print(f"Simulador en marcha: {len(variables)} variables cada "
               f"{config.SEGUNDOS_SIMULADOR} s. Ctrl+C para parar.")
         while True:
@@ -69,12 +86,15 @@ def main() -> int:
                 repositorio.insertar_lectura(id_variable, valor)
             texto = ", ".join(f"{nombre}={valor:g}" for nombre, _, valor in lecturas)
             print(f"{datetime.now():%H:%M:%S} {texto}")
+            if not args.sin_actuadores:
+                mover_actuadores()
             if args.una_vez:
                 return 0
             time.sleep(config.SEGUNDOS_SIMULADOR)
     except ErrorBaseDatos:
         print("No se puede conectar con la BD: revisa el .env (DB_SIMULADOR_PASSWORD "
-              "y DB_SSL_CA) y que MariaDB esté en marcha.", file=sys.stderr)
+              "y DB_SSL_CA), que MariaDB esté en marcha y que has hecho el reset.",
+              file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("\nSimulador parado.")

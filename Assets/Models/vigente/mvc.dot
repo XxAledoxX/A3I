@@ -1,0 +1,87 @@
+// Estructura MVC en el Sprint 4: capas y grupos (RF-012, RF-024)
+// Generar: dot -Tsvg mvc.dot -o mvc.svg
+digraph mvc {
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", fontsize=10, nodesep=0.25,
+           ranksep=0.4, pad=0.12, newrank=true];
+    node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.08,0.04"];
+    edge  [color="#555555", arrowsize=0.6, penwidth=1];
+
+    main [label=<<B>main.py</B>>, fillcolor="#f6f1ec"];
+
+    subgraph cluster_vista {
+        label=<<B><FONT COLOR="#d0021b">VISTA</FONT></B>  <FONT COLOR="#6b6b6b">view/ · PySide6</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        ventanas [label=<<B>Ventanas</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">login · principal</FONT>>];
+        paneles [label=<<B>Paneles</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">planta · seguridad · equipos</FONT>>];
+        secciones [label=<<B>Secciones</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">histórico · alertas · actuadores<BR/>solicitudes · por aprobar · permisos</FONT>>];
+        dialogos [label=<<B>Diálogos</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">contraseña · avisos</FONT>>];
+    }
+
+    subgraph cluster_controlador {
+        label=<<B><FONT COLOR="#d0021b">CONTROLADOR</FONT></B>  <FONT COLOR="#6b6b6b">controller/</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        controlador_login [label=<<B>ControladorLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">sesión · inactividad</FONT>>];
+        refresco [label=<<B>Refresco</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">panel · alertas · avisos<BR/>Trabajador en un QThread</FONT>>];
+        ctl_secciones [label=<<B>Controladores de sección</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">histórico · solicitudes · por aprobar<BR/>permisos · actuadores</FONT>>];
+        reautenticacion [label=<<B>reautenticacion</B>>];
+    }
+
+    subgraph cluster_modelo {
+        label=<<B><FONT COLOR="#d0021b">MODELO</FONT></B>  <FONT COLOR="#6b6b6b">model/ · sin Qt</FONT>>;
+        labeljust=l; style=rounded; color="#d0021b"; penwidth=1.3; fontsize=9;
+        autenticacion [label=<<B>autenticacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">Argon2id</FONT>>];
+        validacion [label=<<B>validacion</B>>];
+        usuario [label=<<B>Usuario</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">sin el hash</FONT>>];
+        exportacion [label=<<B>exportacion</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">CSV del histórico</FONT>>];
+        repositorio [label=<<B>repositorio</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">único módulo con SQL</FONT>>, color="#d0021b", penwidth=1.6];
+    }
+
+    config [label=<<B>config.py</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">.env · constantes</FONT>>, fillcolor="#f6f1ec"];
+    bd [shape=cylinder, style=filled, fillcolor="#f6f1ec", label=<<B>MariaDB</B>>];
+
+    // Arranque
+    main -> controlador_login [style=dashed, constraint=false];
+
+    // Orden de arriba abajo: main, vista (2 x 2), controlador, modelo
+    main -> ventanas [style=invis];
+    ventanas -> secciones [style=invis];
+    paneles -> dialogos [style=invis];
+    secciones -> controlador_login [style=invis];
+    dialogos -> refresco [style=invis];
+    ctl_secciones -> autenticacion [style=invis];
+    reautenticacion -> exportacion [style=invis];
+
+    // La vista avisa con señales; el controlador le pasa datos
+    ventanas -> controlador_login;
+    secciones -> ctl_secciones;
+    secciones -> dialogos;
+    controlador_login -> ventanas [constraint=false];
+    refresco -> paneles [constraint=false];
+    refresco -> secciones [constraint=false];
+
+    // Controlador
+    controlador_login -> refresco [constraint=false];
+    controlador_login -> ctl_secciones;
+    ctl_secciones -> reautenticacion [constraint=false];
+
+    // Modelo
+    controlador_login -> autenticacion;
+    reautenticacion -> autenticacion;
+    refresco -> repositorio;
+    ctl_secciones -> repositorio;
+    ctl_secciones -> exportacion;
+    autenticacion -> validacion;
+    autenticacion -> usuario;
+    autenticacion -> repositorio;
+    repositorio -> bd;
+    config -> repositorio [style=dotted, arrowhead=none];
+
+    { rank=same; ventanas; paneles; }
+    { rank=same; secciones; dialogos; }
+    { rank=same; controlador_login; refresco; }
+    { rank=same; ctl_secciones; reautenticacion; }
+    { rank=same; autenticacion; exportacion; }
+    { rank=same; validacion; usuario; repositorio; }
+    { rank=same; bd; config; }
+}

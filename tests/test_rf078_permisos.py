@@ -145,6 +145,14 @@ class PruebasVista(unittest.TestCase):
         self.assertEqual(tabla.item(1, 4).text(), "29/11/2026 10:15")
         self.assertNotEqual(tabla.item(1, 2).text(), "—")
 
+    def test_tiempo_agotado_mantiene_cerrar(self):
+        self.vista.mostrar_permisos([permiso(1, "ejecucion", tiempo_agotado=1),
+                                     permiso(2, "ejecucion", tiempo_agotado=0)])
+        fases = [self.vista.tabla.cellWidget(i, 3).findChild(QLabel) for i in range(2)]
+        self.assertEqual([(f.text(), f.property("estado")) for f in fases],
+                         [("Tiempo agotado", "aviso"), ("En ejecución", "ok")])
+        self.assertEqual(self._botones(0), ["Cerrar"])
+
     def test_boton_segun_la_fase(self):
         self.vista.mostrar_permisos([permiso(1), permiso(2, "ejecucion")])
         self.assertEqual(self._botones(0), ["Iniciar"])

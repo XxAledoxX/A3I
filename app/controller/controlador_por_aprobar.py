@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from app.controller import reautenticacion
 from app.model import repositorio
 from app.model.repositorio import ErrorBaseDatos, ErrorRegla
 from app.view.vista_por_aprobar import VistaPorAprobar
@@ -10,9 +11,13 @@ MENSAJE_SIN_CONEXION = "No se ha podido conectar. Inténtalo más tarde."
 
 
 class ControladorPorAprobar:
-    def __init__(self, vista: VistaPorAprobar, id_usuario: int) -> None:
+    def __init__(self, vista: VistaPorAprobar, id_usuario: int, *, login: str,
+                 cuenta_bloqueada: Callable[[], None]) -> None:
         self.vista = vista
         self.id_usuario = id_usuario
+        # Login del usuario de la sesión, para volver a pedir su contraseña (RF-059)
+        self.login = login
+        self.cuenta_bloqueada = cuenta_bloqueada
         vista.abierta.connect(self.cargar)
         vista.actualizar_pedido.connect(self.cargar)
         vista.aprobacion_pedida.connect(self.aprobar)
@@ -26,7 +31,10 @@ class ControladorPorAprobar:
             return
         self.vista.mostrar_solicitudes(filas)
 
-    def aprobar(self, id_solicitud: int, comentario: str) -> None:
+    def aprobar(self, id_solicitud: int, comentario: str, contrasena: str) -> None:
+        if not reautenticacion.comprobar(self.login, contrasena, self.vista.mostrar_error,
+                                         self.cuenta_bloqueada):
+            return
         self._decidir(repositorio.aprobar_solicitud, id_solicitud, comentario, True)
 
     def rechazar(self, id_solicitud: int, comentario: str) -> None:

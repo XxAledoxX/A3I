@@ -5,3 +5,6 @@
 *.ttf binary
 *.docx binary
 *.pdf binary
+
+# Los .bat de Windows necesitan CRLF
+*.bat text eol=crlf

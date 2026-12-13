@@ -208,6 +208,116 @@ def alertas_usuario(id_usuario: int,
         "CALL alertas_usuario(%s, %s)", (id_usuario, horas), _credenciales_perfil()
     )
 
+
+# Gestión de alertas (RF-040), con el usuario de BD del perfil. Si no se
+# cumple una regla, llega como ErrorRegla
+
+def empleados_asignables(id_usuario: int, id_alerta: int) -> list[dict]:
+    """A quién puede asignar la alerta el usuario."""
+    return _consultar_todos(
+        "CALL empleados_asignables(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def asignar_alerta(id_usuario: int, id_alerta: int, id_encargado: int) -> None:
+    _ejecutar(
+        "CALL asignar_alerta(%s, %s, %s)", (id_usuario, id_alerta, id_encargado),
+        _credenciales_perfil(),
+    )
+
+
+def terminar_alerta(id_usuario: int, id_alerta: int) -> None:
+    _ejecutar(
+        "CALL terminar_alerta(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def devolver_alerta(id_usuario: int, id_alerta: int, motivo: str) -> None:
+    _ejecutar(
+        "CALL devolver_alerta(%s, %s, %s)", (id_usuario, id_alerta, motivo),
+        _credenciales_perfil(),
+    )
+
+
+def resolver_alerta(id_usuario: int, id_alerta: int) -> None:
+    _ejecutar(
+        "CALL resolver_alerta(%s, %s)", (id_usuario, id_alerta), _credenciales_perfil()
+    )
+
+
+def crear_solicitud_alerta(id_usuario: int, id_alerta: int, prioridad: str, motivo: str,
+                           duracion_min: int) -> int:
+    """Solicitud de revisión del sensor de la alerta, ligada a ella. Devuelve su id."""
+    fila = _consultar_uno(
+        "CALL crear_solicitud_alerta(%s, %s, %s, %s, %s)",
+        (id_usuario, id_alerta, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+# Excepción de Tech con el detector de llama (RF-043), con a3i_tech
+
+def cambiar_estado_llama(id_usuario: int, dispositivo: str, estado: str, motivo: str) -> None:
+    """Mantenimiento u operativo sin solicitud; la BD comprueba quién puede."""
+    _ejecutar(
+        "CALL cambiar_estado_llama(%s, %s, %s, %s)", (id_usuario, dispositivo, estado, motivo),
+        _credenciales_perfil(),
+    )
+
+
+# Fuego por sector (RF-042), con el usuario de BD del perfil
+
+def fuego_sectores(id_usuario: int) -> list[dict]:
+    """Cada sector con detector de llama y si su última lectura es fuego."""
+    return _consultar_todos(
+        "CALL fuego_sectores(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+# Estado de los equipos (RF-048 a RF-052), con el usuario de BD del perfil
+
+def equipos_revisables(id_usuario: int) -> list[dict]:
+    """Equipos que el usuario puede marcar «a revisar», con su estado."""
+    return _consultar_todos(
+        "CALL equipos_revisables(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def marcar_a_revisar(id_usuario: int, dispositivo: str, motivo: str) -> int:
+    """Marca el equipo y crea la solicitud de revisión. Devuelve su id."""
+    fila = _consultar_uno(
+        "CALL marcar_a_revisar(%s, %s, %s)", (id_usuario, dispositivo, motivo),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+# Configuración de los equipos (RF-091), con a3i_tech
+
+def equipos_configurables(id_usuario: int) -> list[dict]:
+    """Variables y actuadores con un permiso de cambio en marcha, con sus valores."""
+    return _consultar_todos(
+        "CALL equipos_configurables(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def configurar_variable(id_usuario: int, variable: str, minimo: float, maximo: float) -> None:
+    _ejecutar(
+        "CALL configurar_variable(%s, %s, %s, %s)", (id_usuario, variable, minimo, maximo),
+        _credenciales_perfil(),
+    )
+
+
+def configurar_actuador(id_usuario: int, dispositivo: str, max_normal: int,
+                        max_restringida: int, velocidad: int) -> None:
+    _ejecutar(
+        "CALL configurar_actuador(%s, %s, %s, %s, %s)",
+        (id_usuario, dispositivo, max_normal, max_restringida, velocidad),
+        _credenciales_perfil(),
+    )
+
+
 # Avisos (RF-006), con el usuario de BD del perfil
 
 def mis_notificaciones(id_usuario: int) -> list[dict]:
@@ -238,6 +348,24 @@ def crear_solicitud(id_usuario: int, tipo: str, prioridad: str, motivo: str,
         _credenciales_perfil(),
     )
     return fila["id_solicitud"]
+
+
+def crear_accion_restringida(id_usuario: int, id_dispositivo: int, consigna: int,
+                             prioridad: str, motivo: str, duracion_min: int) -> int:
+    """Pide poner un actuador en un valor de su banda restringida (RF-058)."""
+    fila = _consultar_uno(
+        "CALL crear_accion_restringida(%s, %s, %s, %s, %s, %s)",
+        (id_usuario, id_dispositivo, consigna, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def actuadores_restringibles(id_usuario: int) -> list[dict]:
+    """Actuadores que puede manejar y tienen bandas, con ellas."""
+    return _consultar_todos(
+        "CALL actuadores_restringibles(%s)", (id_usuario,), _credenciales_perfil()
+    )
 
 
 def mis_solicitudes(id_usuario: int) -> list[dict]:
@@ -302,10 +430,75 @@ def iniciar_permiso(id_usuario: int, id_solicitud: int) -> None:
     )
 
 
+def fijar_consigna(id_usuario: int, dispositivo: str, consigna: int) -> None:
+    """Pone la consigna de un actuador; la BD comprueba si se puede."""
+    _ejecutar(
+        "CALL fijar_consigna(%s, %s, %s)", (id_usuario, dispositivo, consigna),
+        _credenciales_perfil(),
+    )
+
+
 def cerrar_permiso(id_usuario: int, id_solicitud: int, justificacion: str) -> None:
     _ejecutar(
         "CALL cerrar_permiso(%s, %s, %s)",
         (id_usuario, id_solicitud, justificacion),
+        _credenciales_perfil(),
+    )
+
+
+# Barrera y cámara (RF-063, 065, 069), con el usuario de BD del perfil
+
+def accesos_autorizados(id_usuario: int) -> list[dict]:
+    """Permisos de acceso_sector que aún pueden abrir la barrera."""
+    return _consultar_todos(
+        "CALL accesos_autorizados(%s)", (id_usuario,), _credenciales_perfil()
+    )
+
+
+def abrir_barrera(id_usuario: int, id_solicitud: int) -> None:
+    """Abre la barrera con el permiso de quien pasa; cada permiso abre una vez."""
+    _ejecutar(
+        "CALL abrir_barrera(%s, %s)", (id_usuario, id_solicitud), _credenciales_perfil()
+    )
+
+
+def cerrar_barrera(id_usuario: int) -> None:
+    _ejecutar("CALL cerrar_barrera(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def estado_camara(id_usuario: int) -> dict | None:
+    return _consultar_uno("CALL estado_camara(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def mover_camara(id_usuario: int, giro: int, inclinacion: int, zoom: int) -> None:
+    _ejecutar(
+        "CALL mover_camara(%s, %s, %s, %s)", (id_usuario, giro, inclinacion, zoom),
+        _credenciales_perfil(),
+    )
+
+
+# Alarmas de acceso (RF-071), con el usuario de BD del perfil
+
+def alarmas_acceso(id_usuario: int) -> list[dict]:
+    """Sin atender primero, por prioridad; y las atendidas en las últimas 24 h."""
+    return _consultar_todos("CALL alarmas_acceso(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def atender_alarma_acceso(id_usuario: int, id_alarma: int) -> None:
+    _ejecutar(
+        "CALL atender_alarma_acceso(%s, %s)", (id_usuario, id_alarma), _credenciales_perfil()
+    )
+
+
+# Registro de auditoría (RF-089), con el usuario de BD del perfil
+
+def consultar_registro(id_usuario: int, login: str | None = None, accion: str | None = None,
+                       desde: datetime | None = None,
+                       hasta: datetime | None = None) -> list[dict]:
+    """Lo que el perfil puede ver del registro, lo más reciente primero (máximo 500)."""
+    return _consultar_todos(
+        "CALL a3i_auditoria.consultar_registro(%s, %s, %s, %s, %s)",
+        (id_usuario, login, accion, desde, hasta),
         _credenciales_perfil(),
     )
 
@@ -332,3 +525,88 @@ def insertar_lectura(id_variable: int, valor: float) -> None:
         (id_variable, valor),
         _credenciales_simulador(),
     )
+
+
+def actualizar_actuadores() -> None:
+    """Acerca cada actuador a su consigna lo que avanza en una vuelta del simulador."""
+    _ejecutar("CALL actualizar_actuadores()", (), _credenciales_simulador())
+
+
+# Cuentas: desbloqueo (RF-084), baja y reactivación (RF-083), con a3i_tech
+
+def cuentas(id_usuario: int) -> list[dict]:
+    """Todas las cuentas, con la última solicitud de desbloqueo, baja o reactivación
+    que el usuario pidió para cada una."""
+    return _consultar_todos("CALL cuentas(%s)", (id_usuario,), _credenciales_perfil())
+
+
+def crear_desbloqueo(id_usuario: int, login: str, prioridad: str, motivo: str,
+                     duracion_min: int) -> int:
+    """Pide el desbloqueo de una cuenta bloqueada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_desbloqueo(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def desbloquear_cuenta(id_usuario: int, login: str) -> None:
+    """Desbloquea la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL desbloquear_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
+
+
+def crear_baja(id_usuario: int, login: str, prioridad: str, motivo: str,
+               duracion_min: int) -> int:
+    """Pide la baja de una cuenta activa o bloqueada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_baja(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def crear_reactivacion(id_usuario: int, login: str, prioridad: str, motivo: str,
+                       duracion_min: int) -> int:
+    """Pide la reactivación de una cuenta desactivada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_reactivacion(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def desactivar_cuenta(id_usuario: int, login: str) -> None:
+    """Desactiva la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL desactivar_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
+
+
+def reactivar_cuenta(id_usuario: int, login: str) -> None:
+    """Reactiva la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL reactivar_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
+
+
+# Cambio de nivel (RF-026), con a3i_tech
+
+def crear_cambio_nivel(id_usuario: int, login: str, nivel: int, prioridad: str, motivo: str,
+                       duracion_min: int) -> int:
+    """Pide el cambio de nivel de una cuenta activa y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_cambio_nivel(%s, %s, %s, %s, %s, %s)",
+        (id_usuario, login, nivel, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def cambiar_nivel(id_usuario: int, login: str) -> None:
+    """Pone el nivel aprobado y gasta el permiso en ejecución."""
+    _ejecutar("CALL cambiar_nivel(%s, %s)", (id_usuario, login), _credenciales_perfil())

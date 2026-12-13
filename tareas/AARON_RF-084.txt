@@ -1,0 +1,3 @@
+Aarón Peñafiel
+RF-084
+Desbloqueo de cuentas por solicitud: lo pide Tech, lo aprueba el jefe o subjefe de perfil de la cuenta y lo ejecuta el mismo Tech con un permiso de un solo uso. Restablecer la contraseña va en otra rama.

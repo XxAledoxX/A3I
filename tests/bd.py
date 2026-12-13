@@ -1,10 +1,12 @@
 """Pruebas que cambian la BD: cada una va en una transacción que se deshace al acabar."""
 
+import time
 import unittest
 from unittest import mock
 
 import pymysql
 
+from app import config
 from app.model import repositorio
 
 # Cuentas de db/003_datos_prueba.sql
@@ -57,6 +59,8 @@ class PruebaConTransaccion(unittest.TestCase):
 
     def setUp(self):
         self.conexiones = {}
+        # Instante de partida de _reloj, en segundos enteros como las fechas de la BD
+        self.t0 = int(time.time())
         conectar = repositorio._conectar
 
         def conectar_sin_guardar(usuario: str, contrasena: str) -> _SinCerrar:
@@ -75,6 +79,11 @@ class PruebaConTransaccion(unittest.TestCase):
         # Se ejecutan al revés: primero se quita el parche y luego se deshace todo
         self.addCleanup(self._deshacer)
         self.addCleanup(parche.stop)
+
+    def _reloj(self, segundos: int, perfil: str = "cientificos") -> None:
+        """Pone NOW() en t0 + segundos solo en la conexión de ese perfil."""
+        repositorio._ejecutar("SET timestamp = %s", (self.t0 + segundos,),
+                              config.USUARIOS_PERFIL[perfil])
 
     def _deshacer(self) -> None:
         for conexion in self.conexiones.values():

@@ -49,7 +49,7 @@ class PruebasNotificacion(PruebaConTransaccion):
         # tech_bloqueado empieza bloqueada en el 003, antes de que exista la tabla
         avisos = self._avisos_de("jefe_seg", "tech_bloqueado")
         self.assertEqual(len(avisos), 1)
-        self.assertEqual(set(avisos[0]), {"id_notificacion", "tipo", "fecha",
+        self.assertEqual(set(avisos[0]), {"id_notificacion", "tipo", "fecha", "detalle",
                                           "nombre_afectado", "login_afectado"})
         self.assertEqual(avisos[0]["tipo"], "bloqueo_cuenta")
         self.assertEqual(avisos[0]["nombre_afectado"], "Tomás Gil")

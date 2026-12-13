@@ -20,9 +20,16 @@ from PySide6.QtWidgets import QApplication, QLabel
 from app import config
 from app.controller import controlador_alertas
 from app.controller.controlador_alertas import ControladorAlertas
-from app.model.repositorio import ErrorBaseDatos
+from app.model.repositorio import ErrorBaseDatos, ErrorRegla
 from app.view.ventana_principal import VentanaPrincipal
-from app.view.vista_alertas import AVISO_SPRINT4, VistaAlertas, estado_etiqueta
+from app.view.vista_alertas import (
+    PROPIO_TRABAJO,
+    SIGUE_FUERA,
+    SOLO_ENCARGADO,
+    SOLO_JEFES,
+    VistaAlertas,
+    estado_etiqueta,
+)
 
 app = QApplication.instance() or QApplication([])
 
@@ -98,17 +105,97 @@ class PruebasVista(unittest.TestCase):
         self.assertIn("Rango normal: 8–15 L/min", texto)
         self.assertIn("Resuelta por Javier Morales", texto)
 
-    def test_botones_desactivados_segun_el_estado(self):
-        for id_alerta, botones in ((1, {"Asignar", "Crear solicitud"}),
+    def test_botones_segun_el_estado(self):
+        for id_alerta, botones in ((1, {"Asignar"}),
                                    (3, {"Terminada", "Crear solicitud"}),
                                    (4, {"Resolver", "Devolver"}), (5, set())):
             with self.subTest(id_alerta=id_alerta):
                 self.vista.seleccionar(id_alerta)
                 visibles = {t for t, b in self.vista.botones.items() if not b.isHidden()}
                 self.assertEqual(visibles, botones)
-                for texto in visibles:
-                    self.assertFalse(self.vista.botones[texto].isEnabled())
-                    self.assertEqual(self.vista.botones[texto].toolTip(), AVISO_SPRINT4)
+
+    def _boton(self, texto: str, **datos):
+        estado = {"Asignar": "pendiente", "Terminada": "en_curso",
+                  "Crear solicitud": "en_curso"}.get(texto, "por_revisar")
+        self.vista.mostrar_alertas([alerta(9, estado=estado, **datos)])
+        self.vista.seleccionar(9)
+        return self.vista.botones[texto]
+
+    def test_botones_apagados_con_su_motivo(self):
+        casos = [
+            ("Asignar", {"puede_gestionar": 0}, SOLO_JEFES),
+            ("Terminada", {"es_encargado": 0}, SOLO_ENCARGADO),
+            ("Crear solicitud", {"es_encargado": 0}, SOLO_ENCARGADO),
+            ("Devolver", {"puede_gestionar": 0}, SOLO_JEFES),
+            ("Resolver", {"puede_gestionar": 1, "es_encargado": 1, "ultima_normal": 1},
+             PROPIO_TRABAJO),
+            ("Resolver", {"puede_gestionar": 1, "es_encargado": 0, "ultima_normal": 0},
+             SIGUE_FUERA),
+        ]
+        for texto, datos, motivo in casos:
+            with self.subTest(boton=texto, datos=datos):
+                boton = self._boton(texto, **datos)
+                self.assertFalse(boton.isEnabled())
+                self.assertEqual(boton.toolTip(), motivo)
+
+    def test_botones_encendidos(self):
+        casos = [
+            ("Asignar", {"puede_gestionar": 1}),
+            ("Terminada", {"es_encargado": 1}),
+            ("Crear solicitud", {"es_encargado": 1}),
+            ("Devolver", {"puede_gestionar": 1, "es_encargado": 0}),
+            ("Resolver", {"puede_gestionar": 1, "es_encargado": 0, "ultima_normal": 1}),
+        ]
+        for texto, datos in casos:
+            with self.subTest(boton=texto):
+                boton = self._boton(texto, **datos)
+                self.assertTrue(boton.isEnabled())
+                self.assertEqual(boton.toolTip(), "")
+
+    def test_cada_boton_emite_su_senal(self):
+        recibidas = []
+        vista = self.vista
+        vista.empleados_pedidos.connect(lambda *a: recibidas.append(("empleados", *a)))
+        vista.terminar_pedido.connect(lambda *a: recibidas.append(("terminar", *a)))
+        vista.resolucion_pedida.connect(lambda *a: recibidas.append(("resolver", *a)))
+        vista.devolucion_pedida.connect(lambda *a: recibidas.append(("devolver", *a)))
+        vista.solicitud_pedida.connect(lambda *a: recibidas.append(("solicitud", *a)))
+        with mock.patch.object(vista, "confirmar", return_value=True), \
+             mock.patch.object(vista, "pedir_texto", return_value="  Falta el sensor  "), \
+             mock.patch.object(vista, "pedir_datos_solicitud",
+                               return_value=("alta", "Revisar", 30)):
+            self._boton("Asignar", puede_gestionar=1).click()
+            self._boton("Terminada", es_encargado=1).click()
+            self._boton("Crear solicitud", es_encargado=1).click()
+            self._boton("Resolver", puede_gestionar=1, ultima_normal=1).click()
+            self._boton("Devolver", puede_gestionar=1).click()
+        self.assertEqual(recibidas, [
+            ("empleados", 9), ("terminar", 9), ("solicitud", 9, "alta", "Revisar", 30),
+            ("resolver", 9), ("devolver", 9, "Falta el sensor"),
+        ])
+
+    def test_cancelar_o_devolver_sin_motivo_no_emite(self):
+        recibidas = []
+        self.vista.terminar_pedido.connect(recibidas.append)
+        self.vista.devolucion_pedida.connect(lambda *a: recibidas.append(a))
+        with mock.patch.object(self.vista, "confirmar", return_value=False):
+            self._boton("Terminada", es_encargado=1).click()
+        with mock.patch.object(self.vista, "pedir_texto", return_value="   "):
+            self._boton("Devolver", puede_gestionar=1).click()
+        self.assertEqual(recibidas, [])
+        self.assertEqual(self.vista.mensaje.text(), "El motivo es obligatorio.")
+
+    def test_elegir_encargado(self):
+        asignadas = []
+        self.vista.asignacion_pedida.connect(lambda *a: asignadas.append(a))
+        empleados = [{"id_usuario": 1, "nombre": "Lucía Herrera"},
+                     {"id_usuario": 6, "nombre": "Carmen Ruiz"}]
+        with mock.patch("app.view.vista_alertas.QInputDialog.getItem",
+                        return_value=("Carmen Ruiz", True)):
+            self.vista.elegir_encargado(4, empleados)
+        self.vista.elegir_encargado(4, [])
+        self.assertEqual(asignadas, [(4, 6)])
+        self.assertEqual(self.vista.mensaje.text(), "No hay nadie a quien asignarla.")
 
     def test_la_eleccion_sigue_tras_refrescar(self):
         self.vista.seleccionar(2)
@@ -154,6 +241,35 @@ class PruebasControlador(unittest.TestCase):
         self.vista.periodo.setCurrentIndex(2)
         self.assertTrue(_esperar(
             lambda: self.repositorio.alertas_usuario.call_args.args == (7, 24 * 30)))
+
+    def test_acciones_llaman_al_repositorio(self):
+        r = self.repositorio
+        self.vista.asignacion_pedida.emit(4, 1)
+        r.asignar_alerta.assert_called_once_with(7, 4, 1)
+        self.vista.terminar_pedido.emit(4)
+        r.terminar_alerta.assert_called_once_with(7, 4)
+        self.vista.resolucion_pedida.emit(4)
+        r.resolver_alerta.assert_called_once_with(7, 4)
+        self.vista.devolucion_pedida.emit(4, "Mal")
+        r.devolver_alerta.assert_called_once_with(7, 4, "Mal")
+        self.vista.solicitud_pedida.emit(4, "alta", "Revisar", 30)
+        r.crear_solicitud_alerta.assert_called_once_with(7, 4, "alta", "Revisar", 30)
+        self.assertEqual(self.vista.mensaje.text(), "Solicitud de revisión creada.")
+
+    def test_pide_los_empleados_y_pregunta(self):
+        self.repositorio.empleados_asignables.return_value = [{"id_usuario": 1}]
+        with mock.patch.object(self.vista, "elegir_encargado") as elegir:
+            self.vista.empleados_pedidos.emit(4)
+        self.repositorio.empleados_asignables.assert_called_once_with(7, 4)
+        elegir.assert_called_once_with(4, [{"id_usuario": 1}])
+
+    def test_error_de_regla_y_sin_conexion(self):
+        self.repositorio.resolver_alerta.side_effect = ErrorRegla("La variable sigue fuera de rango")
+        self.vista.resolucion_pedida.emit(4)
+        self.assertEqual(self.vista.mensaje.text(), "La variable sigue fuera de rango")
+        self.repositorio.terminar_alerta.side_effect = ErrorBaseDatos()
+        self.vista.terminar_pedido.emit(4)
+        self.assertEqual(self.vista.mensaje.text(), controlador_alertas.MENSAJE_SIN_CONEXION)
 
     def test_sin_conexion(self):
         errores = []

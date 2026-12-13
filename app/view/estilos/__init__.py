@@ -41,6 +41,9 @@ for _color in ("verde", "ambar", "rojo"):
 PALETA["neutro_suave"] = _mezclar(PALETA["pizarra"], PALETA["blanco"], 0.88)
 PALETA["turquesa_hover"] = _mezclar(PALETA["turquesa"], "#000000", 0.12)
 PALETA["rojo_hover"] = _mezclar(PALETA["rojo"], "#000000", 0.12)
+# A medio camino entre el suave y el fuerte: zonas de las bandas en el indicador
+PALETA["ambar_medio"] = _mezclar(PALETA["ambar"], PALETA["blanco"], 0.425)
+PALETA["rojo_medio"] = _mezclar(PALETA["rojo"], PALETA["blanco"], 0.425)
 PALETA["deshabilitado"] = _mezclar(PALETA["borde"], PALETA["blanco"], 0.55)
 
 

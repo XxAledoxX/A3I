@@ -117,9 +117,13 @@ class VistaHistorico(QWidget):
     def _filtros(self) -> QFrame:
         caja = QFrame()
         caja.setProperty("tipo", "tarjeta")
-        fila = QHBoxLayout(caja)
-        fila.setContentsMargins(18, 14, 18, 14)
+        # Dos filas: en una sola no cabe en pantallas de 1280 de ancho (RF-019)
+        filas = QVBoxLayout(caja)
+        filas.setContentsMargins(18, 14, 18, 14)
+        filas.setSpacing(10)
+        fila = QHBoxLayout()
         fila.setSpacing(10)
+        filas.addLayout(fila)
 
         self.selector_variable = QComboBox()
         self.selector_variable.setMinimumWidth(220)
@@ -139,11 +143,15 @@ class VistaHistorico(QWidget):
         fila.addWidget(self.boton_consultar)
         fila.addStretch()
 
+        periodos = QHBoxLayout()
+        periodos.setSpacing(10)
+        filas.addLayout(periodos)
         for texto, periodo in PERIODOS:
             boton = QPushButton(texto)
             boton.setProperty("tipo", "secundario")
             boton.clicked.connect(lambda _=False, p=periodo: self.elegir_periodo(p))
-            fila.addWidget(boton)
+            periodos.addWidget(boton)
+        periodos.addStretch()
         return caja
 
     def _selector_fecha(self, fecha: datetime) -> QDateTimeEdit:

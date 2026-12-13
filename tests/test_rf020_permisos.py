@@ -138,7 +138,10 @@ class PruebasVisibilidad(PruebasBase):
 
     def test_columnas_de_estado_actuadores(self):
         fila = _llamar("estado_actuadores", self.ids["seguridad1"], "seguridad")[0]
-        self.assertEqual(set(fila), {"nombre", "sector", "posicion", "movimiento", "estado"})
+        self.assertEqual(set(fila), {"nombre", "sector", "posicion", "movimiento", "estado",
+                                     "consigna", "velocidad", "max_normal", "max_restringida",
+                                     "fecha_consigna", "espera_restante_s",
+                                     "consigna_autorizada"})
 
     def test_columnas_de_estado_equipos(self):
         fila = _llamar("estado_equipos", self.ids["tech1"], "tech")[0]
@@ -179,7 +182,8 @@ class PruebasLecturas(PruebasBase):
     def test_columnas_de_ultimas_lecturas(self):
         fila = _llamar("ultimas_lecturas", self.ids["cientifico1"], "cientificos")[0]
         self.assertEqual(set(fila), {"variable", "unidad", "valor", "fecha_hora",
-                                     "minimo_normal", "maximo_normal", "sector", "estado"})
+                                     "minimo_normal", "maximo_normal", "sector", "estado",
+                                     "estado_equipo"})
 
 
 class PruebasSuplantacion(PruebasBase):
@@ -252,7 +256,9 @@ class PruebasPermisosBD(PruebasBase):
                     # Los de PUBLIC son de la instalación de MariaDB, no de la app
                     if permiso.endswith("TO PUBLIC"):
                         continue
-                    self.assertRegex(permiso, r"^GRANT EXECUTE ON PROCEDURE `a3i`\.")
+                    # En la auditoría solo pueden consultar su parte del registro (RF-089)
+                    self.assertRegex(permiso, r"^GRANT EXECUTE ON PROCEDURE (`a3i`\.|"
+                                              r"`a3i_auditoria`\.`consultar_registro` )")
 
 
 if __name__ == "__main__":
