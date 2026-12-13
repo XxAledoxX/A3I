@@ -1,14 +1,15 @@
 // Manual de usuario (RF-037): sesión, panel de planta, histórico, avisos y alarmas,
-// aviso de fuego y detector de llama
+// aviso de fuego, detector de llama, estado de los equipos y configuración
 // Generar: typst compile --root ../.. manual-alejandro.typ Manual-alejandro.pdf
 #import "../Models/vigente/plantilla-modelos.typ": *
 
 #show table: it => block(breakable: false, it)
 
 #show: documento.with(cabecera: "Proyecto de Ingeniería I · Manual de usuario",
-                      titulo: "Sesión, panel, histórico, alertas y llama")
+                      titulo: "Sesión, panel, histórico, alertas, llama y equipos")
 
-Cómo se usan las pantallas de los RF-002, 007, 008, 009, 032, 034, 035, 040, 042 y 043.
+Cómo se usan las pantallas de los RF-002, 007, 008, 009, 019, 032, 034, 035, 040, 042, 043,
+048 a 052 y 091.
 Las capturas son de las cuentas de prueba de `db/README.md` con datos de prueba. Qué
 valores disparan un aviso o una alarma está en `Umbrales-bandas-respuesta.pdf`.
 
@@ -34,6 +35,10 @@ perfil, con tu menú.
 «Cerrar sesión», que vuelve al inicio de sesión. Si se pierde la conexión, sale «Sin conexión
 · Reintentando…» y la app vuelve a intentarlo sola.
 
+*Tamaño de la ventana.* La ventana se abre al tamaño de la pantalla si es más pequeña que
+la app y se puede hacer más pequeña. Si una pantalla no cabe, sale una barra para
+desplazarse.
+
 == 2. Panel de planta
 
 *Quién lo ve:* Científicos. Es la primera pantalla. Los empleados ven las variables de su
@@ -55,6 +60,10 @@ cada 5 segundos («Última actualización» arriba a la derecha).
   ([*Fuego detectado* (rojo)], "El detector de llama ve fuego. Si no, «Sin fuego» y «Normal»."),
   ([*Sin datos* (gris)], "Todavía no hay lecturas de esa variable."),
 )
+
+Al lado puede salir una segunda etiqueta con el estado del equipo que mide la variable
+(sección 7): *Equipo a revisar* (ámbar), *En mantenimiento* o *Sin conexión* (gris). Si el
+equipo funciona bien no sale nada.
 
 == 3. Histórico
 
@@ -191,3 +200,99 @@ quién lo hizo. *Con el detector en mantenimiento, el fuego se sigue avisando.*
 )
 
 El resto de equipos sigue necesitando una solicitud para cambiar su estado.
+
+== 7. Estado de los equipos
+
+Cada equipo (sensor o actuador) tiene un estado. Lo ven Tech, en «Dispositivos», y el resto
+de perfiles, en la tarjeta de cada variable.
+
+#tabla(
+  columnas: (1fr, 2.6fr),
+  cabeceras: ("Estado", "Qué significa"),
+  mono-primera: false,
+  ([*Operativo* (verde)], "Funciona bien."),
+  ([*A revisar* (ámbar)], "Alguien ha avisado de que algo va mal. Tiene una solicitud de revisión."),
+  ([*Mantenimiento* (gris)], "Tech está trabajando en él."),
+  ([*Sin conexión* (gris)], [Es un sensor operativo que lleva más de tres intervalos sin mandar
+    lecturas (15 s con los sensores de la maqueta). Vuelve a «Operativo» solo cuando llega una
+    lectura.]),
+)
+
+#image("capturas/alejandro/panel-estado-equipos.png", width: 100%)
+#nota[`cientifico1` con el caudalímetro marcado a revisar y el sensor de calidad del aire sin
+mandar lecturas. El valor que se ve es la última lectura que llegó.]
+
+=== Marcar a revisar
+
+*Quién:* todos los perfiles, desde su primera pantalla (botón «Marcar a revisar», arriba a
+la derecha). Científicos y Seguridad pueden marcar los equipos cuyo contenido ven; Tech, los
+equipos de los que ve el estado. Solo se pueden marcar los equipos operativos o sin conexión.
+
++ Pulsa «Marcar a revisar».
++ Elige el equipo y escribe qué le pasa. El motivo es obligatorio.
++ Pulsa «OK». Sale «Equipo marcado a revisar. Se ha creado la solicitud de revisión n.º …».
+
+#align(center, image("capturas/alejandro/dialogo-revision.png", width: 65%))
+
+El equipo pasa a «A revisar» y la solicitud de revisión sigue su camino en «Mis solicitudes»,
+como cualquier otra.
+
+#tabla(
+  columnas: (1.8fr, 2fr),
+  cabeceras: ("Mensaje", "Cuándo"),
+  mono-primera: false,
+  ("No tienes equipos que se puedan marcar ahora.", "Todos los tuyos están a revisar o en mantenimiento."),
+  ("El motivo es obligatorio.", "Se ha aceptado sin escribir nada."),
+  ("El equipo ya está a revisar", "Otra persona lo ha marcado antes."),
+  ("El equipo está en mantenimiento", "Tech lo ha puesto en mantenimiento mientras tanto."),
+  ("No puedes marcar ese equipo", "El equipo ya no es de los que puedes marcar."),
+)
+
+=== Lista de equipos (Tech)
+
+#image("capturas/alejandro/dispositivos-equipos.png", width: 100%)
+#nota[Lo que ve el jefe de Tech (`jefe_tech`): todos los sectores. Un Tech empleado solo ve
+los equipos de su sector.]
+
+== 8. Configurar un equipo (Tech)
+
+*Quién:* Tech, con el botón «Configurar equipo» de «Dispositivos». Sirve para cambiar el
+rango normal de una variable (mínimo y máximo) o las bandas y la velocidad de un actuador. No
+sirve para dar de alta equipos nuevos.
+
+Hace falta un permiso: cada cambio necesita una solicitud «Cambio en un equipo» aprobada para
+ese equipo.
+
++ En «Solicitudes y permisos», pestaña «Mis solicitudes», pide un «Cambio en un equipo» para el
+  equipo y espera a que la aprueben.
++ En la pestaña «Mis permisos activos», pulsa «Iniciar» en ese permiso.
++ En «Dispositivos», pulsa «Configurar equipo». En el desplegable solo salen los equipos con un
+  permiso en marcha. Al elegir uno, salen sus valores de ahora.
++ Cambia los valores y pulsa «OK». Sale «Cambio guardado. El permiso ya se ha usado.».
+
+#align(center, image("capturas/alejandro/dialogo-configuracion.png", width: 50%))
+
+El permiso es de un solo uso: el cambio lo cierra y guarda en la solicitud los valores de antes
+y los de después. Para otro cambio hay que pedir otra solicitud. El permiso caduca cuando pasa
+su duración.
+
+#tabla(
+  columnas: (1fr, 2.6fr),
+  cabeceras: ("Campo", "Qué es"),
+  mono-primera: false,
+  ([*Mínimo normal* y *Máximo normal*], "El rango normal de la variable. Los avisos y alarmas se calculan con el rango nuevo."),
+  ([*Fin de la banda normal*], "Hasta este porcentaje la consigna es libre."),
+  ([*Fin de la banda restringida*], "Hasta aquí hace falta una solicitud. Por encima, prohibido."),
+  ([*Velocidad*], "Cuántos puntos por segundo se mueve el actuador hacia la consigna (1 a 100)."),
+)
+
+#tabla(
+  columnas: (1.8fr, 2fr),
+  cabeceras: ("Mensaje", "Cuándo"),
+  mono-primera: false,
+  ("No tienes ningún permiso de cambio en marcha…", "No hay ningún permiso de cambio iniciado o ya ha caducado."),
+  ("El mínimo tiene que ser menor que el máximo.", "Mínimo igual o mayor que el máximo."),
+  ("La banda normal no puede acabar después de la restringida.", "La banda normal pasa a la restringida."),
+  ("El permiso ya se ha usado", "Se ha usado mientras tenías el diálogo abierto."),
+  ("No se ha podido conectar. Inténtalo más tarde.", "No hay conexión con la base de datos."),
+)
