@@ -331,6 +331,9 @@ class PruebasMac(_Instalacion):
         self.instalador = instalar.Instalador()
         mock.patch.object(self.instalador, "ejecutar").start()
         self.preguntar = mock.patch.object(self.instalador, "preguntar", return_value=True).start()
+        self.ping = mock.patch.object(self.instalador, "consultar",
+                                      return_value=subprocess.CompletedProcess([], 0)).start()
+        self.dormir = mock.patch.object(instalar.time, "sleep").start()
 
     def _configurar(self, veces: int = 1) -> None:
         for _ in range(veces):
@@ -385,6 +388,36 @@ class PruebasMac(_Instalacion):
         self._salida(self.mac.configurar_tls, instalar.Instalador(en_seco=True))
         self.assertEqual(self.my_cnf.read_text(encoding="utf-8"), "[client-server]\n")
         self.assertFalse(self.carpeta.exists())
+
+    def test_espera_a_mariadb_tras_reiniciar(self):
+        self.my_cnf.write_text("[client-server]\n", encoding="utf-8")
+        orden = mock.Mock()
+        orden.attach_mock(self.instalador.ejecutar, "ejecutar")
+        orden.attach_mock(self.ping, "consultar")
+        self._configurar()
+        self.assertEqual([c[0] for c in orden.mock_calls][-2:], ["ejecutar", "consultar"])
+        self.assertEqual(orden.mock_calls[-2].args[0], ["brew", "services", "restart", "mariadb"])
+        self.assertEqual(orden.mock_calls[-1].args[0], ["mariadb-admin", "ping"])
+
+    def test_espera_hasta_que_responde(self):
+        mal, bien = subprocess.CompletedProcess([], 1), subprocess.CompletedProcess([], 0)
+        self.ping.side_effect = [mal, mal, bien]
+        salida = self._salida(self.mac.esperar_mariadb, self.instalador)
+        self.assertEqual(self.ping.call_count, 3)
+        self.assertEqual(self.dormir.call_count, 2)
+        self.assertIn("MariaDB responde (2 s)", salida)
+
+    def test_si_no_responde_se_para_con_mensaje(self):
+        self.ping.return_value = subprocess.CompletedProcess([], 1)
+        with self.assertRaises(instalar.ErrorInstalacion) as error:
+            self._salida(self.mac.esperar_mariadb, self.instalador)
+        self.assertEqual(self.ping.call_count, instalar.SEGUNDOS_ESPERA_MARIADB)
+        self.assertIn("MariaDB no responde después de 30 s", str(error.exception))
+        self.assertIn("brew services list", str(error.exception))
+
+    def test_tambien_espera_al_arrancar(self):
+        self._salida(self.mac.preparar_mariadb, self.instalador)
+        self.assertEqual(self.ping.call_args_list[-1].args[0], ["mariadb-admin", "ping"])
 
     def test_root_sin_sudo(self):
         with self.mac.cliente_root(self.instalador) as orden:
