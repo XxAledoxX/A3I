@@ -32,10 +32,12 @@ BEGIN
                    u.perfil = 'cientificos'
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
                    AND se.nivel <= u.nivel
-               -- Desbloqueo: jefe o subjefe del perfil de la cuenta, sin mirar el nivel
-               WHEN s.tipo = 'desbloqueo_cuenta' THEN
+               -- Desbloqueo, baja y reactivación: jefe o subjefe del perfil de la cuenta,
+               -- sin mirar el nivel, y nunca la propia cuenta afectada
+               WHEN s.tipo IN ('desbloqueo_cuenta', 'baja_usuario', 'reactivacion_cuenta') THEN
                    u.perfil = cu.perfil
                    AND u.rango IN ('jefe_perfil', 'subjefe_perfil')
+                   AND u.id_usuario <> o.id_usuario
                ELSE FALSE
            END
     INTO v_puede
@@ -105,7 +107,8 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La solicitud ya no está pendiente';
     END IF;
     IF v_tipo NOT IN ('acceso_sector', 'revision', 'mantenimiento', 'cambio_equipo',
-                      'accion_restringida', 'desbloqueo_cuenta') THEN
+                      'accion_restringida', 'desbloqueo_cuenta', 'baja_usuario',
+                      'reactivacion_cuenta') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Aún no está decidido quién aprueba este tipo';
     END IF;
     IF NOT puede_aprobar(p_id_usuario, p_id_solicitud) THEN
