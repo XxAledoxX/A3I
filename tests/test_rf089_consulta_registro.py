@@ -44,6 +44,13 @@ class PruebasRegistro(PruebaConTransaccion):
     def _acciones(self, quien: str, **filtros) -> list[str]:
         return [f["accion"] for f in self._consultar(quien, **filtros)]
 
+    def _ultimo(self, quien: str) -> int:
+        """El último id que ve; lo confirmado por otras pruebas queda antes."""
+        return max((f["id_registro"] for f in self._consultar(quien)), default=0)
+
+    def _acciones_desde(self, quien: str, ultimo: int) -> list[str]:
+        return [f["accion"] for f in self._consultar(quien) if f["id_registro"] > ultimo]
+
     def _abrir_y_cerrar(self) -> int:
         """seguridad1 pide acceso, subjefe_seg lo aprueba y jefesector_seg abre y cierra."""
         with self._como("seguridad1"):
@@ -84,14 +91,16 @@ class PruebasRegistro(PruebaConTransaccion):
         self.assertEqual(ids, sorted(ids, reverse=True))
 
     def test_cientificos_no_ven_los_accesos(self):
+        ultimo = self._ultimo("cientifico1")
         self._abrir_y_cerrar()
-        acciones = set(self._acciones("cientifico1"))
+        acciones = set(self._acciones_desde("cientifico1", ultimo))
         self.assertFalse(acciones & {"abrir_barrera", "cerrar_barrera", "crear_solicitud",
                                      "aprobar_solicitud"})
 
     def test_tech_no_ve_los_accesos(self):
+        ultimo = self._ultimo("tech1")
         self._abrir_y_cerrar()
-        acciones = set(self._acciones("tech1"))
+        acciones = set(self._acciones_desde("tech1", ultimo))
         self.assertFalse(acciones & {"abrir_barrera", "cerrar_barrera", "aprobar_solicitud"})
 
     def test_cuentas_solo_jefes_de_seguridad(self):

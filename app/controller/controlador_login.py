@@ -13,6 +13,7 @@ from app.controller.controlador_avisos import ControladorAvisos
 from app.controller.controlador_fuego import ControladorFuego
 from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_llama import ControladorLlama
+from app.controller.controlador_configuracion import ControladorConfiguracion
 from app.controller.controlador_revision import ControladorRevision
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
@@ -70,6 +71,7 @@ class ControladorLogin:
         self.controlador_alarmas_acceso: ControladorAlarmasAcceso | None = None
         self.controlador_llama: ControladorLlama | None = None
         self.controlador_revision: ControladorRevision | None = None
+        self.controlador_configuracion: ControladorConfiguracion | None = None
         self.controlador_fuego: ControladorFuego | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
@@ -149,6 +151,7 @@ class ControladorLogin:
         self.iniciar_fuego(usuario)
         self.iniciar_llama(usuario)
         self.iniciar_revision(usuario)
+        self.iniciar_configuracion(usuario)
 
     def iniciar_alarmas_acceso(self, usuario: Usuario) -> None:
         """Alarmas de acceso de «Puertas y accesos», solo Seguridad (RF-071)."""
@@ -179,6 +182,14 @@ class ControladorLogin:
             return
         refrescar = self.controlador_panel.refrescar if self.controlador_panel else None
         self.controlador_llama = ControladorLlama(panel, usuario.id_usuario, refrescar)
+
+    def iniciar_configuracion(self, usuario: Usuario) -> None:
+        """Botón «Configurar equipo» del panel de Tech (RF-091)."""
+        ventana = self.ventana_principal
+        if ventana.boton_configurar is None:
+            return
+        self.controlador_configuracion = ControladorConfiguracion(
+            ventana.panel, ventana.boton_configurar, usuario.id_usuario)
 
     def iniciar_revision(self, usuario: Usuario) -> None:
         """Botón «Marcar a revisar» del panel (RF-048)."""
@@ -242,6 +253,7 @@ class ControladorLogin:
         self.controlador_actuadores = None
         self.controlador_llama = None
         self.controlador_revision = None
+        self.controlador_configuracion = None
         self.controlador_seguridad = None
         self.controlador_registro = None
         if self.controlador_alertas is not None:

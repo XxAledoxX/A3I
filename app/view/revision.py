@@ -21,8 +21,12 @@ MARCABLES = ("operativo", "sin_conexion")
 
 
 def poner_boton_revision(panel: QWidget) -> QPushButton:
-    """Pone el botón en la fila del título del panel, antes de «Última actualización»."""
-    boton = QPushButton(TEXTO_BOTON)
+    return poner_boton(panel, TEXTO_BOTON)
+
+
+def poner_boton(panel: QWidget, texto: str) -> QPushButton:
+    """Pone un botón en la fila del título del panel, antes de «Última actualización»."""
+    boton = QPushButton(texto)
     boton.setProperty("tipo", "secundario")
     # Así no hay que tocar cada panel: la fila es la que tiene la etiqueta actualizado
     for i in range(panel.layout().count()):
