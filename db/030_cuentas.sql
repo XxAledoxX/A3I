@@ -79,31 +79,6 @@ BEGIN
     SELECT v_id AS id_solicitud;
 END //
 
--- Cuentas bloqueadas, con la última solicitud de desbloqueo que este Tech pidió para
--- cada una (NULL si no hay). Vacío si no llama un Tech activo con a3i_tech
-CREATE PROCEDURE cuentas_bloqueadas(IN p_id_usuario INT)
-BEGIN
-    CALL caducar_permisos();
-
-    SELECT c.login, c.nombre, c.perfil, se.nombre AS sector,
-           s.id_solicitud, s.estado, s.fase
-    FROM usuario t
-    JOIN usuario c ON c.estado = 'bloqueado'
-    JOIN sector se ON se.id_sector = c.id_sector
-    LEFT JOIN solicitud s ON s.id_solicitud =
-        (SELECT MAX(s2.id_solicitud)
-         FROM solicitud s2
-         JOIN objetivo_solicitud o2 ON o2.id_solicitud = s2.id_solicitud
-         WHERE s2.tipo = 'desbloqueo_cuenta'
-           AND s2.id_solicitante = t.id_usuario
-           AND o2.id_usuario = c.id_usuario)
-    WHERE t.id_usuario = p_id_usuario
-      AND t.estado = 'activo'
-      AND t.perfil = 'tech'
-      AND SUBSTRING_INDEX(USER(), '@', 1) = 'a3i_tech'
-    ORDER BY c.login;
-END //
-
 -- Gasta el permiso cerrándolo y luego desbloquea. Lo que impide usarlo dos veces es el ROW_COUNT
 CREATE PROCEDURE desbloquear_cuenta(IN p_id_usuario INT, IN p_login VARCHAR(255))
 BEGIN
@@ -144,7 +119,6 @@ END //
 DELIMITER ;
 
 GRANT EXECUTE ON PROCEDURE a3i.crear_desbloqueo TO 'a3i_tech'@'localhost', 'a3i_tech'@'127.0.0.1';
-GRANT EXECUTE ON PROCEDURE a3i.cuentas_bloqueadas TO 'a3i_tech'@'localhost', 'a3i_tech'@'127.0.0.1';
 GRANT EXECUTE ON PROCEDURE a3i.desbloquear_cuenta TO 'a3i_tech'@'localhost', 'a3i_tech'@'127.0.0.1';
 
 FLUSH PRIVILEGES;

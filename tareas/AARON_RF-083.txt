@@ -1,0 +1,3 @@
+Aarón Peñafiel
+RF-083
+Desactivar y reactivar cuentas por solicitud, con el mismo flujo que el desbloqueo. Modificar el nivel, el rango o el sector va con RF-026.

@@ -532,7 +532,13 @@ def actualizar_actuadores() -> None:
     _ejecutar("CALL actualizar_actuadores()", (), _credenciales_simulador())
 
 
-# Desbloqueo de cuentas (RF-084), con a3i_tech
+# Cuentas: desbloqueo (RF-084), baja y reactivación (RF-083), con a3i_tech
+
+def cuentas(id_usuario: int) -> list[dict]:
+    """Todas las cuentas, con la última solicitud de desbloqueo, baja o reactivación
+    que el usuario pidió para cada una."""
+    return _consultar_todos("CALL cuentas(%s)", (id_usuario,), _credenciales_perfil())
+
 
 def crear_desbloqueo(id_usuario: int, login: str, prioridad: str, motivo: str,
                      duracion_min: int) -> int:
@@ -545,15 +551,44 @@ def crear_desbloqueo(id_usuario: int, login: str, prioridad: str, motivo: str,
     return fila["id_solicitud"]
 
 
-def cuentas_bloqueadas(id_usuario: int) -> list[dict]:
-    """Cuentas bloqueadas con la última solicitud de desbloqueo del usuario para cada una."""
-    return _consultar_todos(
-        "CALL cuentas_bloqueadas(%s)", (id_usuario,), _credenciales_perfil()
-    )
-
-
 def desbloquear_cuenta(id_usuario: int, login: str) -> None:
     """Desbloquea la cuenta y gasta el permiso en ejecución."""
     _ejecutar(
         "CALL desbloquear_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
+
+
+def crear_baja(id_usuario: int, login: str, prioridad: str, motivo: str,
+               duracion_min: int) -> int:
+    """Pide la baja de una cuenta activa o bloqueada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_baja(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def crear_reactivacion(id_usuario: int, login: str, prioridad: str, motivo: str,
+                       duracion_min: int) -> int:
+    """Pide la reactivación de una cuenta desactivada y devuelve el id de la solicitud."""
+    fila = _consultar_uno(
+        "CALL crear_reactivacion(%s, %s, %s, %s, %s)",
+        (id_usuario, login, prioridad, motivo, duracion_min),
+        _credenciales_perfil(),
+    )
+    return fila["id_solicitud"]
+
+
+def desactivar_cuenta(id_usuario: int, login: str) -> None:
+    """Desactiva la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL desactivar_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
+    )
+
+
+def reactivar_cuenta(id_usuario: int, login: str) -> None:
+    """Reactiva la cuenta y gasta el permiso en ejecución."""
+    _ejecutar(
+        "CALL reactivar_cuenta(%s, %s)", (id_usuario, login), _credenciales_perfil()
     )

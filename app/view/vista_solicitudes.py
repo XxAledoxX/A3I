@@ -34,6 +34,7 @@ ETIQUETAS_TIPO = {
     "cambio_nivel": "Cambio de nivel",
     "acceso_sector": "Acceso a un sector",
     "desbloqueo_cuenta": "Desbloqueo de cuenta",
+    "reactivacion_cuenta": "Reactivación de cuenta",
 }
 # Tipos que cada perfil puede pedir desde esta pantalla
 TIPOS_PERFIL = {
