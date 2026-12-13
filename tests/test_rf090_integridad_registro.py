@@ -82,6 +82,16 @@ class PruebasFidelidad(PruebaConTransaccion):
             filas = repositorio.consultar_registro(self._id(quien))
         return [f for f in filas if f["accion"] != "consultar_registro"]
 
+    def _ultimo(self, quien: str = "jefe_seg") -> int:
+        """El último id que ve; lo confirmado por otras pruebas queda antes."""
+        with self._como(quien):
+            filas = repositorio.consultar_registro(self._id(quien))
+        return max((f["id_registro"] for f in filas), default=0)
+
+    def _nuevas(self, ultimo: int, quien: str = "jefe_seg") -> list[dict]:
+        """Las filas posteriores a ultimo, sin las consultas al registro."""
+        return [f for f in self._registro(quien) if f["id_registro"] > ultimo]
+
     def _permiso(self) -> int:
         with self._como("seguridad1"):
             id_solicitud = repositorio.crear_solicitud(
@@ -107,10 +117,9 @@ class PruebasFidelidad(PruebaConTransaccion):
         # Así los permisos vencidos del 015 caducan ahora y no al abrir
         with self._como("jefesector_seg"):
             repositorio.accesos_autorizados(self._id("jefesector_seg"))
-        antes = len(self._registro())
+        ultimo = self._ultimo()
         self._abrir(id_solicitud)
-        despues = self._registro()
-        nuevas = despues[:len(despues) - antes]
+        nuevas = self._nuevas(ultimo)
         # Abrir cambia la solicitud y el actuador, pero es una sola acción
         self.assertEqual([f["accion"] for f in nuevas], ["abrir_barrera"])
         self.assertEqual(nuevas[0]["id_objeto"], id_solicitud)
@@ -119,32 +128,32 @@ class PruebasFidelidad(PruebaConTransaccion):
         id_solicitud = self._permiso()
         self._abrir(id_solicitud)
         self._cerrar()
-        antes = self._registro()
+        ultimo = self._ultimo()
         with self.assertRaises(ErrorRegla):
             self._abrir(id_solicitud)
         with self.assertRaises(ErrorRegla):
             self._cerrar()
         # Lo único nuevo es la alarma del intento denegado (RF-071), no la acción
-        nuevas = self._registro()[:len(self._registro()) - len(antes)]
+        nuevas = self._nuevas(ultimo)
         self.assertEqual([f["accion"] for f in nuevas], ["alarma_acceso"])
         self.assertEqual(len(self._de("abrir_barrera", id_solicitud)), 1)
 
     def test_aprobacion_rechazada_no_deja_rastro(self):
         id_solicitud = self._permiso()
-        antes = self._registro()
+        ultimo = self._ultimo()
         # Ya está aprobada: una segunda decisión se rechaza
         with self._como("jefe_seg"):
             with self.assertRaises(ErrorRegla):
                 repositorio.rechazar_solicitud(self._id("jefe_seg"), id_solicitud)
-        self.assertEqual(self._registro(), antes)
+        self.assertEqual(self._nuevas(ultimo), [])
 
     def test_las_lecturas_no_se_apuntan(self):
-        antes = self._registro("jefe_cien")
+        ultimo = self._ultimo("jefe_cien")
         variables = repositorio.variables_simulador()
         for variable in variables:
             minimo = variable["minimo_normal"] or 0
             repositorio.insertar_lectura(variable["id_variable"], float(minimo))
-        self.assertEqual(self._registro("jefe_cien"), antes)
+        self.assertEqual(self._nuevas(ultimo, "jefe_cien"), [])
 
     def test_orden_y_fechas(self):
         self._cerrar_si_abierta()
