@@ -48,16 +48,11 @@ class PruebasMenu(unittest.TestCase):
                 self.assertEqual(ve_por_aprobar(rango), rango != "empleado")
 
     def test_por_aprobar_en_el_menu(self):
-        for perfil in ("cientificos", "seguridad"):
+        for perfil in ("cientificos", "seguridad", "tech"):
             for rango in RANGOS:
                 with self.subTest(perfil=perfil, rango=rango):
                     self.assertEqual("Por aprobar" in _opciones(perfil, rango),
                                      rango != "empleado")
-
-    def test_tech_nunca_tiene_por_aprobar(self):
-        for rango in RANGOS:
-            with self.subTest(rango=rango):
-                self.assertNotIn("Por aprobar", _opciones("tech", rango))
 
     def test_niveles_sigue_igual(self):
         for rango in RANGOS:
@@ -69,7 +64,9 @@ class PruebasMenu(unittest.TestCase):
         self.assertIsInstance(VentanaPrincipal("seguridad", "jefe_sector").por_aprobar,
                               VistaPorAprobar)
         self.assertIsNone(VentanaPrincipal("cientificos", "empleado").por_aprobar)
-        self.assertIsNone(VentanaPrincipal("tech", "jefe_perfil").por_aprobar)
+        self.assertIsInstance(VentanaPrincipal("tech", "jefe_perfil").por_aprobar,
+                              VistaPorAprobar)
+        self.assertIsNone(VentanaPrincipal("tech", "empleado").por_aprobar)
 
 
 class PruebasVista(unittest.TestCase):

@@ -105,7 +105,8 @@ class VistaPorAprobar(QWidget):
                 ETIQUETAS_TIPO.get(fila["tipo"], fila["tipo"]),
                 fila["solicitante"],
                 ETIQUETAS_SECTOR.get(fila["sector"], fila["sector"]),
-                texto_dispositivo(fila["dispositivo"], fila.get("consigna")),
+                texto_dispositivo(fila["dispositivo"], fila.get("consigna"), fila.get("cuenta"),
+                                  fila.get("nivel")),
                 f"{fila['duracion_min']} min",
                 fila["motivo"],
             ]

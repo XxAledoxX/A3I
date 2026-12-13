@@ -10,6 +10,7 @@ from app.controller.controlador_actuadores import ControladorActuadores
 from app.controller.controlador_alarmas_acceso import ControladorAlarmasAcceso
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_avisos import ControladorAvisos
+from app.controller.controlador_cuentas import ControladorCuentas
 from app.controller.controlador_fuego import ControladorFuego
 from app.controller.controlador_historico import ControladorHistorico
 from app.controller.controlador_llama import ControladorLlama
@@ -73,6 +74,7 @@ class ControladorLogin:
         self.controlador_revision: ControladorRevision | None = None
         self.controlador_configuracion: ControladorConfiguracion | None = None
         self.controlador_fuego: ControladorFuego | None = None
+        self.controlador_cuentas: ControladorCuentas | None = None
         self.ventana_login.login_pedido.connect(self.iniciar_sesion)
 
         self.temporizador = QTimer()
@@ -131,6 +133,11 @@ class ControladorLogin:
         if self.ventana_principal.por_aprobar is not None:
             self.controlador_por_aprobar = ControladorPorAprobar(
                 self.ventana_principal.por_aprobar, usuario.id_usuario,
+                login=usuario.login, cuenta_bloqueada=self.cuenta_bloqueada,
+            )
+        if self.ventana_principal.cuentas is not None:
+            self.controlador_cuentas = ControladorCuentas(
+                self.ventana_principal.cuentas, usuario.id_usuario,
                 login=usuario.login, cuenta_bloqueada=self.cuenta_bloqueada,
             )
         if self.ventana_principal.registro is not None:
@@ -256,6 +263,7 @@ class ControladorLogin:
         self.controlador_configuracion = None
         self.controlador_seguridad = None
         self.controlador_registro = None
+        self.controlador_cuentas = None
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
             self.controlador_alertas = None

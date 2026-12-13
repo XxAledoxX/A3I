@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
@@ -51,6 +52,9 @@ SOLO_ARCH_Y_MAC = "Solo en Arch y Mac"
 # Una saltada solo avisa si su motivo habla de la BD; las demás (sistema operativo,
 # openssl...) no aplican en este sistema
 PALABRAS_BD = ("MariaDB", "reset")
+
+# brew services vuelve antes de que MariaDB abra el socket
+SEGUNDOS_ESPERA_MARIADB = 30
 
 AVISO_CLAVES = ("Aviso: se enseñan solo para depurar en un equipo de pruebas; "
                 "en una instalación real las contraseñas no se muestran.")
@@ -360,6 +364,7 @@ class Mac(Sistema):
         else:
             print("   MariaDB ya está instalada")
         instalador.ejecutar(["brew", "services", "start", "mariadb"])
+        self.esperar_mariadb(instalador)
 
     def configurar_tls(self, instalador: Instalador) -> None:
         etc = Path(self.prefijo) / "etc"
@@ -376,6 +381,23 @@ class Mac(Sistema):
                 os.chmod(destino / nombre, 0o600 if nombre.endswith("-key.pem") else 0o644)
         instalador.escribir(carpeta / NOMBRE_TLS, configuracion_tls(destino.as_posix()))
         instalador.ejecutar(["brew", "services", "restart", "mariadb"])
+        self.esperar_mariadb(instalador)
+
+    def esperar_mariadb(self, instalador: Instalador) -> None:
+        """Prueba mariadb-admin ping cada segundo hasta que responda."""
+        print(f"   espera a que MariaDB responda (mariadb-admin ping, hasta "
+              f"{SEGUNDOS_ESPERA_MARIADB} s)")
+        if instalador.en_seco:
+            return
+        for segundo in range(SEGUNDOS_ESPERA_MARIADB):
+            if instalador.consultar(["mariadb-admin", "ping"]).returncode == 0:
+                print(f"   MariaDB responde ({segundo} s)")
+                return
+            time.sleep(1)
+        raise ErrorInstalacion(
+            f"MariaDB no responde después de {SEGUNDOS_ESPERA_MARIADB} s. Mira si está en "
+            f"marcha con «brew services list» y su registro de errores en "
+            f"{self.prefijo}/var/mysql/*.err, y vuelve a lanzar ./instalar.sh")
 
     def incluir_carpeta(self, instalador: Instalador, my_cnf: Path, carpeta: Path) -> None:
         """Añade «!includedir <carpeta>» al my.cnf si no lo tiene, con copia en my.cnf.bak."""

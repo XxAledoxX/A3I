@@ -29,6 +29,7 @@ from app.view.revision import poner_boton, poner_boton_revision
 from app.view.vista_actuadores import VistaActuadores
 from app.view.vista_alarmas_acceso import VistaAlarmasAcceso
 from app.view.vista_alertas import VistaAlertas
+from app.view.vista_cuentas import VistaCuentas
 from app.view.vista_historico import VistaHistorico
 from app.view.vista_permisos import VistaPermisos
 from app.view.vista_por_aprobar import VistaPorAprobar
@@ -53,7 +54,7 @@ MENUS = {
     ],
     "tech": [
         ("Equipos y cuentas", ["Dispositivos", "Configuración", "Cuentas"]),
-        ("Gestión", ["Solicitudes y permisos", "Registro"]),
+        ("Gestión", ["Solicitudes y permisos", "Por aprobar", "Registro"]),
     ],
 }
 
@@ -138,6 +139,7 @@ class VentanaPrincipal(QMainWindow):
         self.alertas: VistaAlertas | None = None
         self.registro: VistaRegistro | None = None
         self.alarmas_acceso: VistaAlarmasAcceso | None = None
+        self.cuentas: VistaCuentas | None = None
         self.paginas = QStackedWidget()
         cuerpo.addWidget(self._menu(secciones_menu(perfil, rango)))
         # En pantallas pequeñas la sección se desplaza en vez de agrandar la ventana (RF-019)
@@ -353,6 +355,9 @@ class VentanaPrincipal(QMainWindow):
         if titulo == "Puertas y accesos":
             self.alarmas_acceso = VistaAlarmasAcceso(titulo)
             return self.alarmas_acceso
+        if titulo == "Cuentas":
+            self.cuentas = VistaCuentas(titulo)
+            return self.cuentas
 
         # El resto de secciones, de momento, son páginas vacías
         pagina = QWidget()
