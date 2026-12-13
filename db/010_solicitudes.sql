@@ -20,7 +20,8 @@ CREATE TABLE solicitud (
     id_solicitud         INT               NOT NULL AUTO_INCREMENT,
     tipo                 ENUM('cambio_equipo', 'mantenimiento', 'revision', 'accion_restringida',
                               'alta_usuario', 'baja_usuario', 'modificacion_usuario',
-                              'cambio_nivel', 'acceso_sector') NOT NULL,
+                              'cambio_nivel', 'acceso_sector', 'desbloqueo_cuenta',
+                              'reactivacion_cuenta') NOT NULL,
     prioridad            ENUM('baja', 'normal', 'alta') NOT NULL DEFAULT 'normal',
     estado               ENUM('pendiente', 'aceptada', 'rechazada', 'cancelada', 'caducada')
                                            NOT NULL DEFAULT 'pendiente',
@@ -56,10 +57,13 @@ CREATE TABLE objetivo_solicitud (
     id_dispositivo INT      NULL,
     id_usuario     INT      NULL,
     fecha_uso      DATETIME NULL,
+    -- Nivel pedido en un cambio de nivel (RF-026)
+    nivel          TINYINT  NULL,
     CONSTRAINT pk_objetivo_solicitud   PRIMARY KEY (id_objetivo),
     CONSTRAINT uq_objetivo_dispositivo UNIQUE (id_solicitud, id_dispositivo),
     CONSTRAINT uq_objetivo_usuario     UNIQUE (id_solicitud, id_usuario),
     CONSTRAINT ck_objetivo_uno         CHECK ((id_dispositivo IS NULL) <> (id_usuario IS NULL)),
+    CONSTRAINT ck_objetivo_nivel       CHECK (nivel IS NULL OR nivel BETWEEN 1 AND 4),
     CONSTRAINT fk_objetivo_solicitud   FOREIGN KEY (id_solicitud) REFERENCES solicitud (id_solicitud)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_objetivo_dispositivo FOREIGN KEY (id_dispositivo)

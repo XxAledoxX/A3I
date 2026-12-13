@@ -1,0 +1,3 @@
+Aarón Peñafiel
+RF-026
+Cambio de nivel de una cuenta por solicitud. Lo aprueba Seguridad. Sin subidas temporales «+x» ni cambios de rango o sector.

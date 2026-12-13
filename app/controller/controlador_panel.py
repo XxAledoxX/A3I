@@ -46,9 +46,12 @@ class ControladorPanel(QObject):
     error_conexion = Signal()
     datos_recibidos = Signal()
 
-    def __init__(self, panel, obtener_datos: ObtenerDatos) -> None:
+    def __init__(self, panel, obtener_datos: ObtenerDatos,
+                 vistas_actuadores: list | None = None) -> None:
         super().__init__()
         self.panel = panel
+        # Otras vistas que enseñan los actuadores, como «Actuadores» de Científicos
+        self.vistas_actuadores = vistas_actuadores or []
         # Si la consulta anterior no ha terminado, no se pide otra
         self.ocupado = False
 
@@ -91,6 +94,8 @@ class ControladorPanel(QObject):
             self.panel.mostrar_actuadores(actuadores)
         if hasattr(self.panel, "mostrar_equipos"):
             self.panel.mostrar_equipos(equipos)
+        for vista in self.vistas_actuadores:
+            vista.mostrar_actuadores(actuadores)
         self.datos_recibidos.emit()
 
     def _fallo(self) -> None:

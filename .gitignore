@@ -11,3 +11,9 @@ __pycache__/
 
 # Certificados y claves de TLS (RF-016)
 db/certificados/
+
+Assets/Models/vigente/*.svg
+Assets/Models/vigente/modelo-relacional.dot
+
+# Salida del simulador lanzado por iniciar.py
+logs/

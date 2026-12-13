@@ -1,0 +1,26 @@
+// Flujo del refresco, pasos R1–R5 (RF-012, RF-024)
+// Generar: dot -Tsvg mvc-refresco.dot -o mvc-refresco.svg
+digraph refresco {
+    graph [rankdir=TB, bgcolor=white, fontname="DejaVu Sans", nodesep=0.4, ranksep=0.45, pad=0.12];
+    node  [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled",
+           fillcolor=white, color="#333333", penwidth=1.1, margin="0.1,0.05"];
+    edge  [fontname="DejaVu Sans", fontsize=9, color="#1f5fa8", fontcolor="#1f5fa8",
+           arrowsize=0.6, penwidth=1.1];
+
+    controlador_login [label=<<B>ControladorLogin</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">controlador</FONT>>];
+    refresco [label=<<B>ControladorPanel</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">o ControladorAlertas, ControladorAvisos<BR/>QTimer</FONT>>];
+    trabajador [label=<<B>Trabajador</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">en un QThread aparte</FONT>>, fillcolor="#f6f1ec"];
+    repositorio [label=<<B>repositorio</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">modelo</FONT>>, color="#d0021b", penwidth=1.6];
+    vistas [label=<<B>Panel · Actuadores · Alertas</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">vista</FONT>>];
+    ventana [label=<<B>VentanaPrincipal</B><BR/><FONT POINT-SIZE="8" COLOR="#6b6b6b">«Sin conexión»</FONT>>];
+
+    controlador_login -> refresco [label=" R1 crea con partial(…)"];
+    refresco -> trabajador [label=" R2 pedir_datos"];
+    trabajador -> repositorio [label=" R3 llama a la función"];
+    trabajador -> refresco [label=" R4 datos_listos\l    o fallo\l"];
+    refresco -> vistas [label=" R5 con datos"];
+    refresco -> ventana [label=" R5 con fallo", style=dashed];
+
+    { rank=same; refresco; trabajador; }
+    { rank=same; vistas; ventana; repositorio; }
+}

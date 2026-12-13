@@ -105,12 +105,14 @@ BEGIN
            IF(s.fase = 'autorizada', s.fecha_caducidad,
               s.fecha_inicio + INTERVAL s.duracion_min MINUTE) AS fecha_limite,
            s.fase = 'ejecucion'
-               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado
+               AND NOW() >= s.fecha_inicio + INTERVAL s.duracion_min MINUTE AS tiempo_agotado,
+           cu.login AS cuenta, o.nivel AS nivel
     FROM usuario u
     JOIN solicitud s ON s.id_solicitante = u.id_usuario AND s.estado = 'aceptada'
     JOIN sector se ON se.id_sector = s.id_sector
     LEFT JOIN objetivo_solicitud o ON o.id_solicitud = s.id_solicitud
     LEFT JOIN dispositivo d ON d.id_dispositivo = o.id_dispositivo
+    LEFT JOIN usuario cu ON cu.id_usuario = o.id_usuario
     WHERE u.id_usuario = p_id_usuario
       AND u.estado = 'activo'
       AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1)

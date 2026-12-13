@@ -9,32 +9,12 @@ ALTER TABLE objetivo_solicitud ADD CONSTRAINT uq_objetivo_solicitud UNIQUE (id_s
 
 DELIMITER //
 
--- Tipos, duración y motivo llegan sin restringir para que el error sea el de la regla
-CREATE PROCEDURE crear_solicitud(IN p_id_usuario INT, IN p_tipo VARCHAR(30),
-                                 IN p_prioridad VARCHAR(10), IN p_motivo VARCHAR(255),
-                                 IN p_id_sector INT, IN p_duracion_min INT,
-                                 IN p_id_dispositivo INT)
+-- Prioridad, motivo y duración: la usan crear_solicitud y crear_accion_restringida (019)
+CREATE PROCEDURE comprobar_datos_solicitud(IN p_prioridad VARCHAR(10), IN p_motivo VARCHAR(255),
+                                           IN p_duracion_min INT)
 BEGIN
-    DECLARE v_perfil VARCHAR(20);
-    DECLARE v_sector INT;
     DECLARE v_duracion_max INT;
     DECLARE v_mensaje VARCHAR(128);
-    DECLARE v_id INT;
-
-    SELECT u.perfil, u.id_sector INTO v_perfil, v_sector
-    FROM usuario u
-    WHERE u.id_usuario = p_id_usuario
-      AND u.estado = 'activo'
-      AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1);
-    IF v_perfil IS NULL THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No autorizado';
-    END IF;
-
-    IF p_tipo IS NULL
-       OR p_tipo NOT IN ('cambio_equipo', 'mantenimiento', 'revision', 'acceso_sector')
-       OR (p_tipo IN ('cambio_equipo', 'mantenimiento') AND v_perfil <> 'tech') THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tipo no disponible';
-    END IF;
 
     IF p_prioridad IS NULL OR p_prioridad NOT IN ('baja', 'normal', 'alta') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Prioridad no válida';
@@ -52,6 +32,34 @@ BEGIN
         SET v_mensaje = CONCAT('La duración tiene que estar entre 1 y ', v_duracion_max, ' minutos');
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
     END IF;
+END //
+
+-- Tipos, duración y motivo llegan sin restringir para que el error sea el de la regla
+CREATE PROCEDURE crear_solicitud(IN p_id_usuario INT, IN p_tipo VARCHAR(30),
+                                 IN p_prioridad VARCHAR(10), IN p_motivo VARCHAR(255),
+                                 IN p_id_sector INT, IN p_duracion_min INT,
+                                 IN p_id_dispositivo INT)
+BEGIN
+    DECLARE v_perfil VARCHAR(20);
+    DECLARE v_sector INT;
+    DECLARE v_id INT;
+
+    SELECT u.perfil, u.id_sector INTO v_perfil, v_sector
+    FROM usuario u
+    WHERE u.id_usuario = p_id_usuario
+      AND u.estado = 'activo'
+      AND CONCAT('a3i_', u.perfil) = SUBSTRING_INDEX(USER(), '@', 1);
+    IF v_perfil IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No autorizado';
+    END IF;
+
+    IF p_tipo IS NULL
+       OR p_tipo NOT IN ('cambio_equipo', 'mantenimiento', 'revision', 'acceso_sector')
+       OR (p_tipo IN ('cambio_equipo', 'mantenimiento') AND v_perfil <> 'tech') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tipo no disponible';
+    END IF;
+
+    CALL comprobar_datos_solicitud(p_prioridad, p_motivo, p_duracion_min);
 
     IF NOT EXISTS (SELECT 1 FROM sector WHERE id_sector = p_id_sector) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sector no válido';
