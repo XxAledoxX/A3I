@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 
 from app import config
 from app.controller.controlador_actuadores import ControladorActuadores
+from app.controller.controlador_alarmas_acceso import ControladorAlarmasAcceso
 from app.controller.controlador_alertas import ControladorAlertas
 from app.controller.controlador_avisos import ControladorAvisos
 from app.controller.controlador_fuego import ControladorFuego
@@ -16,6 +17,7 @@ from app.controller.controlador_revision import ControladorRevision
 from app.controller.controlador_panel import ControladorPanel
 from app.controller.controlador_permisos import ControladorPermisos
 from app.controller.controlador_por_aprobar import ControladorPorAprobar
+from app.controller.controlador_registro import ControladorRegistro
 from app.controller.controlador_seguridad import ControladorSeguridad
 from app.controller.controlador_solicitudes import ControladorSolicitudes
 from app.model import autenticacion, repositorio
@@ -63,7 +65,9 @@ class ControladorLogin:
         self.controlador_alertas: ControladorAlertas | None = None
         self.controlador_actuadores: ControladorActuadores | None = None
         self.controlador_seguridad: ControladorSeguridad | None = None
+        self.controlador_registro: ControladorRegistro | None = None
         self.controlador_avisos: ControladorAvisos | None = None
+        self.controlador_alarmas_acceso: ControladorAlarmasAcceso | None = None
         self.controlador_llama: ControladorLlama | None = None
         self.controlador_revision: ControladorRevision | None = None
         self.controlador_fuego: ControladorFuego | None = None
@@ -127,6 +131,10 @@ class ControladorLogin:
                 self.ventana_principal.por_aprobar, usuario.id_usuario,
                 login=usuario.login, cuenta_bloqueada=self.cuenta_bloqueada,
             )
+        if self.ventana_principal.registro is not None:
+            self.controlador_registro = ControladorRegistro(
+                self.ventana_principal.registro, usuario.id_usuario
+            )
         if self.ventana_principal.alertas is not None:
             self.controlador_alertas = ControladorAlertas(
                 self.ventana_principal.alertas, usuario.id_usuario
@@ -137,9 +145,21 @@ class ControladorLogin:
             )
             self.controlador_alertas.iniciar()
         self.iniciar_avisos(usuario)
+        self.iniciar_alarmas_acceso(usuario)
         self.iniciar_fuego(usuario)
         self.iniciar_llama(usuario)
         self.iniciar_revision(usuario)
+
+    def iniciar_alarmas_acceso(self, usuario: Usuario) -> None:
+        """Alarmas de acceso de «Puertas y accesos», solo Seguridad (RF-071)."""
+        ventana = self.ventana_principal
+        if ventana.alarmas_acceso is None:
+            return
+        self.controlador_alarmas_acceso = ControladorAlarmasAcceso(
+            ventana.alarmas_acceso, usuario.id_usuario
+        )
+        self._avisar_sin_conexion(self.controlador_alarmas_acceso)
+        self.controlador_alarmas_acceso.iniciar()
 
     def iniciar_avisos(self, usuario: Usuario) -> None:
         """Avisos de cuentas bloqueadas en la cabecera, solo para jefes y subjefes de perfil."""
@@ -223,12 +243,16 @@ class ControladorLogin:
         self.controlador_llama = None
         self.controlador_revision = None
         self.controlador_seguridad = None
+        self.controlador_registro = None
         if self.controlador_alertas is not None:
             self.controlador_alertas.parar()
             self.controlador_alertas = None
         if self.controlador_avisos is not None:
             self.controlador_avisos.parar()
             self.controlador_avisos = None
+        if self.controlador_alarmas_acceso is not None:
+            self.controlador_alarmas_acceso.parar()
+            self.controlador_alarmas_acceso = None
         if self.controlador_fuego is not None:
             self.controlador_fuego.parar()
             self.controlador_fuego = None

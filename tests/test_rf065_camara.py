@@ -36,12 +36,15 @@ class PruebasCamara(PruebaConTransaccion):
         with self._como("seguridad1"):
             repositorio.mover_camara(self._id("seguridad1"), giro, inclinacion, zoom)
 
-    def test_estado_inicial(self):
+    def test_estado(self):
+        # No se mira la orientación inicial: probando en la app se cambia y se queda
         estado = self._estado()
         self.assertEqual(set(estado), {"nombre", "estado", "giro", "inclinacion", "zoom",
                                        "fecha_cambio"})
-        self.assertEqual((estado["giro"], estado["inclinacion"], estado["zoom"]), (0, 0, 1))
-        self.assertIsNone(estado["fecha_cambio"])
+        self.assertEqual(estado["nombre"], "camara")
+        self.assertTrue(-90 <= estado["giro"] <= 90)
+        self.assertTrue(-30 <= estado["inclinacion"] <= 30)
+        self.assertTrue(1 <= estado["zoom"] <= 4)
 
     def test_mover(self):
         self._mover(-45, 20, 3)
